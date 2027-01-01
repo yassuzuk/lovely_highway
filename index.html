@@ -1,0 +1,2297 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>舞ちゃんの爆走！ラブリーハイウェイ</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
+<style>
+  * {
+    box-sizing: border-box;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+    touch-action: none;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #1b0d33;
+    font-family: 'M PLUS Rounded 1c', sans-serif;
+  }
+  .font-num {
+    font-family: 'Orbitron', sans-serif;
+  }
+  .glass-cute {
+    background: rgba(255, 245, 250, 0.94);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 2px solid rgba(255, 182, 213, 0.95);
+    box-shadow: 0 6px 20px rgba(190, 24, 93, 0.28);
+  }
+  .glass-dark {
+    background: rgba(28, 12, 52, 0.84);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 1.5px solid rgba(244, 114, 182, 0.72);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38);
+  }
+  .btn-start {
+    background: linear-gradient(135deg, #ff4f9a 0%, #ff8bc2 52%, #fbbf24 100%);
+    box-shadow: 0 6px 0 #be185d, 0 12px 26px rgba(255, 79, 154, 0.55);
+    transition: transform 0.1s ease, box-shadow 0.1s ease;
+  }
+  .btn-start:active {
+    transform: translateY(4px);
+    box-shadow: 0 2px 0 #be185d, 0 4px 12px rgba(255, 79, 154, 0.45);
+  }
+  .btn-touch {
+    background: rgba(255, 255, 255, 0.26);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    border: 2.5px solid rgba(255, 255, 255, 0.75);
+    color: #fff;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.55);
+    transition: transform 0.06s ease, background 0.06s ease;
+  }
+  .btn-touch.active, .btn-touch:active {
+    background: rgba(255, 255, 255, 0.52);
+    transform: scale(0.93);
+  }
+  .pop-text {
+    position: absolute;
+    font-weight: 900;
+    pointer-events: none;
+    text-shadow: 0 3px 0 #1e1b4b, 0 6px 14px rgba(0,0,0,0.55);
+    animation: popFloat 0.9s ease-out forwards;
+    white-space: nowrap;
+    z-index: 25;
+  }
+  @keyframes popFloat {
+    0% { transform: translate(-50%, 0) scale(0.75); opacity: 0; }
+    20% { transform: translate(-50%, -12px) scale(1.15); opacity: 1; }
+    100% { transform: translate(-50%, -72px) scale(0.95); opacity: 0; }
+  }
+  /* スクロール可能なモーダル本文のみタッチスクロール許可 */
+  .allow-scroll {
+    touch-action: pan-y;
+    -webkit-overflow-scrolling: touch;
+  }
+  /* #manualOverlay とその子要素はグローバルの touch-action: none を確実に上書き */
+  #manualOverlay, #manualOverlay * {
+    touch-action: pan-y;
+  }
+  #manualOverlay button {
+    touch-action: manipulation;
+  }
+</style>
+</head>
+<body class="relative w-full h-full overflow-hidden">
+
+  <!-- メインゲームCanvas -->
+  <canvas id="gameCanvas" class="block w-full h-full"></canvas>
+
+  <!-- ポップアップ演出レイヤー -->
+  <div id="fxLayer" class="absolute inset-0 pointer-events-none overflow-hidden z-20"></div>
+
+  <!-- レースHUD（最上部コンパクトトップバーに集約し、自車の視界を完全確保） -->
+  <div id="hudOverlay" class="absolute inset-0 pointer-events-none z-10 hidden">
+    <div class="w-full px-2 pt-1.5 sm:px-3 sm:pt-2 flex flex-wrap items-center gap-1.5 sm:gap-2">
+      <!-- 左上：時間帯・難易度・タイム・スコア・KO -->
+      <div class="glass-cute rounded-2xl px-2.5 py-1 flex items-center gap-1.5 sm:gap-2">
+        <div id="hudTodBadge" class="px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-black bg-pink-100 text-pink-700 border border-pink-300 shadow-sm whitespace-nowrap">
+          🌅 朝
+        </div>
+        <div id="hudDiffBadge" class="px-2 py-0.5 rounded-full text-[10px] font-black bg-pink-500 text-white shadow-sm whitespace-nowrap">
+          NORMAL
+        </div>
+        <div class="w-px h-5 bg-pink-200 rounded-full"></div>
+        <div class="leading-none text-center">
+          <div class="text-[8px] font-black text-pink-500">TIME</div>
+          <div id="hudTime" class="font-num font-black text-sm sm:text-lg text-fuchsia-700">0.0</div>
+        </div>
+        <div class="w-px h-5 bg-pink-200 rounded-full"></div>
+        <div class="leading-none text-center">
+          <div class="text-[8px] font-black text-purple-500">SCORE</div>
+          <div id="hudScore" class="font-num font-black text-sm sm:text-lg text-purple-900">0</div>
+        </div>
+        <div class="w-px h-5 bg-pink-200 rounded-full hidden sm:block"></div>
+        <div class="leading-none text-center hidden sm:block">
+          <div class="text-[8px] font-black text-cyan-600">PASS</div>
+          <div id="hudPass" class="font-num font-black text-sm text-cyan-700">0</div>
+        </div>
+        <div class="w-px h-5 bg-pink-200 rounded-full"></div>
+        <div class="leading-none text-center">
+          <div class="text-[8px] font-black text-rose-500">KO</div>
+          <div id="hudKo" class="font-num font-black text-sm sm:text-base text-rose-600">0</div>
+        </div>
+      </div>
+
+      <!-- 中央：GOALまでの残り距離＆進捗バー -->
+      <div class="glass-dark rounded-2xl px-2.5 py-1 flex flex-col justify-center min-w-[110px] sm:min-w-[180px] flex-1 max-w-[260px]">
+        <div class="flex justify-between text-[8px] font-black text-pink-100 leading-none mb-0.5">
+          <span>GOALまで</span>
+          <span id="hudRemain" class="font-num text-yellow-300">1050m</span>
+        </div>
+        <div class="relative w-full h-2.5 bg-purple-950/90 rounded-full overflow-hidden border border-pink-300/60">
+          <div id="hudProgBar" class="h-full bg-gradient-to-r from-sky-300 via-pink-400 to-yellow-300 transition-all duration-75" style="width:0%"></div>
+        </div>
+      </div>
+
+      <!-- 右上：ターボゲージ・ギア・速度・BGM・タイトル -->
+      <div class="flex items-center gap-1.5 ml-auto">
+        <div class="glass-dark rounded-2xl px-2.5 py-1 flex items-center gap-2">
+          <div class="w-12 sm:w-20">
+            <div class="flex justify-between text-[8px] font-black text-yellow-200 mb-0.5 leading-none">
+              <span>TURBO</span>
+              <span id="hudTurboPct" class="font-num">60%</span>
+            </div>
+            <div class="w-full h-2 bg-purple-950/90 rounded-full overflow-hidden border border-pink-300/60">
+              <div id="hudTurboBar" class="h-full bg-gradient-to-r from-pink-400 via-yellow-300 to-cyan-300 transition-all duration-75" style="width:60%"></div>
+            </div>
+          </div>
+          <div class="w-px h-5 bg-pink-200/30"></div>
+          <div class="text-center leading-none">
+            <div class="text-[7px] font-black text-pink-200">GEAR</div>
+            <div id="hudGear" class="font-num font-black text-sm sm:text-base text-cyan-300">1</div>
+          </div>
+          <div class="w-px h-5 bg-pink-200/30"></div>
+          <div class="text-right leading-none min-w-[38px] sm:min-w-[48px]">
+            <div id="hudSpeed" class="font-num font-black text-base sm:text-xl text-white">0</div>
+            <div class="text-[7px] font-bold text-pink-200">KM/H</div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1 pointer-events-auto">
+          <button type="button" id="bgmBtn" class="glass-dark rounded-xl px-2 py-1.5 text-[10px] font-black text-yellow-200 active:scale-95 transition cursor-pointer">
+            ♪ <span id="bgmText">ON</span>
+          </button>
+          <button type="button" id="toTitleBtn" class="glass-dark rounded-xl px-2 py-1.5 text-[10px] font-black text-pink-100 active:scale-95 transition cursor-pointer">
+            TITLE
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 中央バナー（カウントダウン / GO!） -->
+    <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+      <div id="centerBanner" class="font-black text-5xl sm:text-6xl text-white text-center hidden"
+           style="text-shadow: 0 4px 0 #db2777, 0 8px 24px rgba(0,0,0,0.55);"></div>
+    </div>
+
+    <!-- スマホ用マルチタッチ操作ボタン（少し上＆大きめ・ブレーキ削除・SHOTをACCELの真上に配置） -->
+    <div class="absolute left-0 right-0 px-3 flex items-end justify-between pointer-events-none sm:hidden"
+         style="bottom: calc(68px + env(safe-area-inset-bottom, 0px));">
+      <!-- 左側：左・右ハンドルボタン -->
+      <div class="flex gap-2.5 pointer-events-auto">
+        <button type="button" id="btnLeft" class="btn-touch w-[66px] h-[66px] rounded-2xl flex items-center justify-center text-2xl font-black">◀</button>
+        <button type="button" id="btnRight" class="btn-touch w-[66px] h-[66px] rounded-2xl flex items-center justify-center text-2xl font-black">▶</button>
+      </div>
+      <!-- 右側：TURBOをACCELの左隣、SHOTをACCELの真上に縦並び配置 -->
+      <div class="flex items-end gap-2.5 pointer-events-auto">
+        <button type="button" id="btnTurbo" class="btn-touch w-[64px] h-[64px] rounded-full flex flex-col items-center justify-center text-[10px] font-black leading-tight bg-amber-400/55 border-amber-200">
+          <span class="text-lg">💖</span>
+          <span>TURBO</span>
+        </button>
+        <div class="flex flex-col items-center gap-2.5">
+          <button type="button" id="btnShot" class="btn-touch w-[66px] h-[66px] rounded-full flex flex-col items-center justify-center text-[10px] font-black leading-tight bg-rose-500/75 border-rose-200">
+            <span class="text-xl">🔫</span>
+            <span>SHOT</span>
+          </button>
+          <button type="button" id="btnGas" class="btn-touch w-[72px] h-[72px] rounded-2xl flex flex-col items-center justify-center text-xs font-black leading-tight bg-pink-500/65 border-pink-200">
+            <span class="text-2xl">▲</span>
+            <span>ACCEL</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- タイトル画面 -->
+  <div id="titleOverlay" class="absolute inset-0 z-30 flex items-center justify-center p-3 sm:p-5 bg-gradient-to-b from-purple-950/65 via-pink-900/40 to-fuchsia-950/80">
+    <div class="glass-cute rounded-3xl p-4 sm:p-5 w-full max-w-md text-center flex flex-col items-center gap-2.5 relative overflow-hidden">
+      <div class="bg-gradient-to-r from-pink-500 via-fuchsia-500 to-amber-400 text-white text-[10px] sm:text-[11px] font-black px-4 py-1 rounded-full shadow">
+        ★ 豪華サウンド＆擬似3Dオーバーテイクバトル ★
+      </div>
+
+      <div class="leading-tight">
+        <h1 class="text-2xl sm:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-pink-600 via-fuchsia-600 to-purple-700">
+          舞ちゃんの爆走！
+        </h1>
+        <div class="text-xl sm:text-2xl font-black text-amber-500" style="text-shadow: 0 2px 0 #fff, 0 3px 10px rgba(190,24,93,0.3);">
+          ラブリーハイウェイ
+        </div>
+      </div>
+
+      <!-- ハイスコアバッジ -->
+      <div class="w-full py-1 px-3 rounded-2xl bg-gradient-to-r from-amber-100 via-yellow-50 to-amber-100 border-2 border-amber-400 shadow-sm flex items-center justify-center gap-2">
+        <span class="text-base">🏆</span>
+        <span class="font-num font-black text-sm sm:text-base text-amber-800 tracking-wide">
+          HIGH SCORE: <span id="titleBestBanner">0</span>
+        </span>
+      </div>
+
+      <!-- 可愛い舞ちゃんのSVGイラスト（猫耳・灰茶色ロングヘア・ピンクパーカー・白くまぬいぐるみ） -->
+      <div class="relative w-32 h-32 sm:w-36 sm:h-36 rounded-full bg-gradient-to-b from-pink-100 via-rose-50 to-purple-100 border-4 border-white shadow-inner flex items-center justify-center overflow-hidden">
+        <svg viewBox="0 0 240 240" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+          <ellipse cx="120" cy="130" rx="74" ry="84" fill="#b9a59f" stroke="#3b2c2a" stroke-width="4.5"/>
+          <g transform="translate(74, 56) rotate(-26)">
+            <path d="M-24,20 Q0,-36 24,20 Z" fill="#f9c5d5" stroke="#3b2c2a" stroke-width="4.5" stroke-linejoin="round"/>
+            <path d="M-13,14 Q0,-16 13,14 Z" fill="#ffffff"/>
+          </g>
+          <g transform="translate(166, 56) rotate(26)">
+            <path d="M-24,20 Q0,-36 24,20 Z" fill="#f9c5d5" stroke="#3b2c2a" stroke-width="4.5" stroke-linejoin="round"/>
+            <path d="M-13,14 Q0,-16 13,14 Z" fill="#ffffff"/>
+          </g>
+          <rect x="44" y="150" width="152" height="104" rx="46" fill="#fbd0de" stroke="#3b2c2a" stroke-width="4.5"/>
+          <ellipse cx="120" cy="114" rx="50" ry="45" fill="#fff5ee" stroke="#3b2c2a" stroke-width="4.5"/>
+          <ellipse cx="86" cy="126" rx="13" ry="7" fill="rgba(255,120,155,0.48)"/>
+          <ellipse cx="154" cy="126" rx="13" ry="7" fill="rgba(255,120,155,0.48)"/>
+          <ellipse cx="99" cy="113" rx="12" ry="14" fill="#1f1716"/>
+          <circle cx="95.5" cy="108.5" r="4.5" fill="#ffffff"/>
+          <circle cx="103" cy="117.5" r="2.2" fill="#ffffff"/>
+          <ellipse cx="141" cy="113" rx="12" ry="14" fill="#1f1716"/>
+          <circle cx="137.5" cy="108.5" r="4.5" fill="#ffffff"/>
+          <circle cx="145" cy="117.5" r="2.2" fill="#ffffff"/>
+          <path d="M115,134 Q120,130 125,134" fill="none" stroke="#3b2c2a" stroke-width="3.2" stroke-linecap="round"/>
+          <path d="M62,106 Q72,54 120,54 Q168,54 178,106 Q160,86 149,102 Q138,76 124,104 Q108,78 92,102 Q78,84 62,106 Z" fill="#b9a59f" stroke="#3b2c2a" stroke-width="4.5" stroke-linejoin="round"/>
+          <circle cx="88" cy="160" r="13" fill="#ffffff" stroke="#3b2c2a" stroke-width="4"/>
+          <circle cx="152" cy="160" r="13" fill="#ffffff" stroke="#3b2c2a" stroke-width="4"/>
+          <ellipse cx="120" cy="188" rx="37" ry="32" fill="#ffffff" stroke="#3b2c2a" stroke-width="4"/>
+          <ellipse cx="120" cy="198" rx="14" ry="11" fill="#fef6e4"/>
+          <circle cx="105" cy="186" r="3.8" fill="#4a3731"/>
+          <circle cx="135" cy="186" r="3.8" fill="#4a3731"/>
+          <ellipse cx="120" cy="194" rx="5" ry="3.5" fill="#4a3731"/>
+          <ellipse cx="82" cy="214" rx="24" ry="13" transform="rotate(20 82 214)" fill="#fbd0de" stroke="#3b2c2a" stroke-width="4"/>
+          <ellipse cx="158" cy="214" rx="24" ry="13" transform="rotate(-20 158 214)" fill="#fbd0de" stroke="#3b2c2a" stroke-width="4"/>
+        </svg>
+      </div>
+
+      <!-- ライバル紹介バッジ（平塚GL・キムキム・レア山ちゃんのカスタムSVGアバター付き） -->
+      <div class="flex flex-wrap items-center justify-center gap-2 w-full">
+        <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-800 text-white border-2 border-cyan-300 shadow">
+          <svg viewBox="0 0 64 64" class="w-8 h-8 rounded-full bg-sky-100 border border-cyan-200 shrink-0" xmlns="http://www.w3.org/2000/svg">
+            <path d="M32 14 Q28 8 34 6 Q39 3 33 1" fill="none" stroke="#111" stroke-width="2.5" stroke-linecap="round"/>
+            <ellipse cx="32" cy="36" rx="22" ry="18" fill="#fbd1c0" stroke="#111" stroke-width="2.5"/>
+            <path d="M12 29 Q15 20 21 20" fill="#111"/>
+            <path d="M52 29 Q49 20 43 20" fill="#111"/>
+            <ellipse cx="18" cy="39" rx="5" ry="3.5" fill="#f9a8d4"/>
+            <ellipse cx="46" cy="39" rx="5" ry="3.5" fill="#f9a8d4"/>
+            <circle cx="24" cy="33" r="6" fill="#bae6fd" stroke="#111" stroke-width="2"/>
+            <circle cx="40" cy="33" r="6" fill="#bae6fd" stroke="#111" stroke-width="2"/>
+            <line x1="30" y1="33" x2="34" y2="33" stroke="#111" stroke-width="2"/>
+            <path d="M22 43 Q32 36 42 43 Q45 47 41 47 Q32 42 23 47 Q19 47 22 43 Z" fill="#ffffff" stroke="#111" stroke-width="1.8"/>
+            <rect x="20" y="51" width="24" height="12" rx="4" fill="#ffffff" stroke="#111" stroke-width="2"/>
+            <polygon points="32,51 28,58 32,63 36,58" fill="#0ea5e9"/>
+          </svg>
+          <span class="text-xs font-black">vs 平塚GL</span>
+        </div>
+        <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-400 text-slate-900 border-2 border-white shadow">
+          <svg viewBox="0 0 64 64" class="w-8 h-8 rounded-full bg-amber-50 border border-amber-300 shrink-0" xmlns="http://www.w3.org/2000/svg">
+            <path d="M32 14 Q36 5 41 8" fill="none" stroke="#451a03" stroke-width="2.5" stroke-linecap="round"/>
+            <ellipse cx="13" cy="27" rx="5" ry="6" fill="#9ca3af" stroke="#451a03" stroke-width="1.8"/>
+            <ellipse cx="51" cy="27" rx="5" ry="6" fill="#9ca3af" stroke="#451a03" stroke-width="1.8"/>
+            <ellipse cx="32" cy="34" rx="20" ry="18" fill="#fcd5c5" stroke="#451a03" stroke-width="2.5"/>
+            <path d="M19 25 Q24 22 28 26" fill="none" stroke="#451a03" stroke-width="2.2" stroke-linecap="round"/>
+            <path d="M45 25 Q40 22 36 26" fill="none" stroke="#451a03" stroke-width="2.2" stroke-linecap="round"/>
+            <circle cx="24" cy="31" r="2.2" fill="#451a03"/>
+            <circle cx="40" cy="31" r="2.2" fill="#451a03"/>
+            <ellipse cx="19" cy="36" rx="4" ry="2.5" fill="#fca5a5"/>
+            <ellipse cx="45" cy="36" rx="4" ry="2.5" fill="#fca5a5"/>
+            <path d="M23 41 Q32 37 41 41" fill="none" stroke="#9ca3af" stroke-width="4" stroke-linecap="round"/>
+            <rect x="19" y="50" width="26" height="13" rx="3" fill="#ffffff" stroke="#451a03" stroke-width="2"/>
+            <polygon points="32,50 28,57 32,63 36,57" fill="#f97316"/>
+            <rect x="14" y="53" width="22" height="11" rx="2" fill="#9ca3af" stroke="#451a03" stroke-width="1.8"/>
+          </svg>
+          <span class="text-xs font-black">vs キムキム</span>
+        </div>
+        <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-gradient-to-r from-amber-500 via-yellow-400 to-rose-500 text-slate-900 border-2 border-yellow-200 shadow-lg animate-pulse">
+          <svg viewBox="0 0 64 64" class="w-8 h-8 rounded-full bg-amber-50 border-2 border-yellow-300 shrink-0" xmlns="http://www.w3.org/2000/svg">
+            <!-- 紺色の服 -->
+            <path d="M24 55 L32 49 L40 55 L40 64 L24 64 Z" fill="#1e3a8a" stroke="#111" stroke-width="2"/>
+            <!-- 大きめの耳 -->
+            <ellipse cx="12" cy="36" rx="5.5" ry="7" fill="#f2a279" stroke="#111" stroke-width="2.2"/>
+            <ellipse cx="52" cy="36" rx="5.5" ry="7" fill="#f2a279" stroke="#111" stroke-width="2.2"/>
+            <!-- もこもこ黒カーリーヘア -->
+            <circle cx="15" cy="24" r="7" fill="#231f20"/>
+            <circle cx="18" cy="15" r="7" fill="#231f20"/>
+            <circle cx="26" cy="11" r="7" fill="#231f20"/>
+            <circle cx="38" cy="11" r="7" fill="#231f20"/>
+            <circle cx="46" cy="15" r="7" fill="#231f20"/>
+            <circle cx="49" cy="24" r="7" fill="#231f20"/>
+            <circle cx="32" cy="11" r="7" fill="#231f20"/>
+            <!-- 顔と富士額 -->
+            <path d="M16 26 Q16 18 25 18 Q30 18 32 23 Q34 18 39 18 Q48 18 48 26 L48 39 Q48 53 32 53 Q16 53 16 39 Z" fill="#f2a279" stroke="#111" stroke-width="2.2"/>
+            <!-- 太眉 -->
+            <path d="M20 27 Q24 25 28 27" fill="none" stroke="#111" stroke-width="3.2" stroke-linecap="round"/>
+            <path d="M36 27 Q40 25 44 27" fill="none" stroke="#111" stroke-width="3.2" stroke-linecap="round"/>
+            <!-- ニッコリ閉じた目 -->
+            <path d="M21 32 Q25 28 28 32" fill="none" stroke="#111" stroke-width="2.2" stroke-linecap="round"/>
+            <path d="M36 32 Q39 28 43 32" fill="none" stroke="#111" stroke-width="2.2" stroke-linecap="round"/>
+            <!-- 鼻 -->
+            <path d="M26 37 Q24 39 27 40 M38 37 Q40 39 37 40 M29 39 Q32 37 35 39" fill="none" stroke="#111" stroke-width="1.8" stroke-linecap="round"/>
+            <!-- 大きく開けた真っ赤な笑顔の口 -->
+            <path d="M22 42 Q32 41 42 42 Q41 51 32 51 Q23 51 22 42 Z" fill="#dc2626" stroke="#111" stroke-width="2"/>
+          </svg>
+          <div class="leading-none text-left">
+            <div class="text-[11px] font-black text-red-950">★ 山ちゃん</div>
+            <div class="text-[8px] font-black text-white bg-red-600 px-1 rounded mt-0.5">RARE +10000</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 難易度選択 -->
+      <div class="flex items-center justify-center gap-2 w-full">
+        <button type="button" data-diff="easy" class="diff-btn flex-1 py-1.5 rounded-xl text-xs font-black border-2 border-pink-300 bg-white text-pink-600 transition cursor-pointer">EASY</button>
+        <button type="button" data-diff="normal" class="diff-btn flex-1 py-1.5 rounded-xl text-xs font-black border-2 border-pink-500 bg-pink-500 text-white transition cursor-pointer">NORMAL</button>
+        <button type="button" data-diff="hard" class="diff-btn flex-1 py-1.5 rounded-xl text-xs font-black border-2 border-pink-300 bg-white text-pink-600 transition cursor-pointer">HARD</button>
+      </div>
+
+      <!-- STARTボタン -->
+      <button type="button" id="startBtn" class="btn-start w-full py-3 rounded-2xl text-white font-black text-xl tracking-wider cursor-pointer">
+        START! 🚗💨
+      </button>
+
+      <!-- ゲーム仕様・説明書ボタン -->
+      <button type="button" id="manualBtn" class="w-full py-2 rounded-xl bg-white/95 hover:bg-pink-50 border-2 border-pink-300 text-fuchsia-700 font-black text-xs sm:text-sm shadow-sm active:scale-95 transition cursor-pointer">
+        📖 ゲーム仕様・説明書
+      </button>
+
+      <!-- 簡易操作ヒント -->
+      <div class="w-full text-[10px] sm:text-[11px] font-bold text-purple-900 bg-pink-50/90 rounded-xl px-3 py-1 border border-pink-200/70">
+        PC: 矢印/WASD・Space(ターボ)・Z/F/Enter(ハート弾)
+      </div>
+    </div>
+  </div>
+
+  <!-- ゲーム仕様・説明書モーダル -->
+  <div id="manualOverlay" class="fixed inset-0 z-40 flex items-center justify-center p-3 sm:p-6 bg-purple-950/80 pointer-events-auto hidden" style="touch-action: pan-y;">
+    <div class="glass-dark rounded-3xl w-full max-w-lg max-h-[85vh] max-h-[85dvh] flex flex-col border-2 border-pink-300 shadow-2xl overflow-hidden text-pink-50">
+      <div class="shrink-0 flex items-center justify-between px-4 sm:px-5 py-3 bg-gradient-to-r from-pink-600/80 via-fuchsia-600/80 to-purple-700/80 border-b border-pink-300/60">
+        <h2 class="text-base sm:text-lg font-black text-white flex items-center gap-1.5">
+          <span>📖</span><span>ゲーム仕様・説明書</span>
+        </h2>
+        <button type="button" id="manualCloseX" class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/35 text-white font-black text-lg flex items-center justify-center transition cursor-pointer" aria-label="閉じる">
+          ×
+        </button>
+      </div>
+
+      <div class="allow-scroll p-4 sm:p-5 overflow-y-auto flex-1 min-h-0 space-y-4 text-xs sm:text-sm leading-relaxed" style="-webkit-overflow-scrolling: touch; touch-action: pan-y; overscroll-behavior: contain;">
+        <!-- 1. ゲーム概要 -->
+        <section class="bg-white/10 rounded-2xl p-3.5 border border-pink-300/35">
+          <h3 class="font-black text-yellow-300 text-sm sm:text-base mb-1.5">🎮 1. ゲーム概要</h3>
+          <p class="font-bold text-pink-50/95">
+            主人公「<span class="text-pink-300 font-black">舞ちゃん</span>」と白くまぬいぐるみのオープンカーでハイウェイを爆走する擬似3Dレーシングゲーム！ライバルを追い抜いたりハート弾で撃破しながら、約30秒で到達する「<span class="text-yellow-300 font-black">3Dゴールアーチ</span>（GOAL_DISTANCE = 105000）」を目指しましょう。
+          </p>
+          <ul class="mt-2 space-y-1 text-pink-100 font-bold text-[11px] sm:text-xs">
+            <li>・進行度に合わせて背景が <span class="text-white">🌅 朝 → ☀️ 昼 → 🌇 夕暮れ → 🌙 夜</span> へと滑らかに変化します。</li>
+            <li>・ゴール時は紙吹雪＆祝福ファンファーレでフィニッシュ！</li>
+            <li>・ハイスコアはタイトル画面に表示され、<span class="text-cyan-200 font-num">localStorage</span> に自動保存されます。</li>
+          </ul>
+        </section>
+
+        <!-- 2. 操作方法 -->
+        <section class="bg-white/10 rounded-2xl p-3.5 border border-pink-300/35">
+          <h3 class="font-black text-cyan-300 text-sm sm:text-base mb-1.5">🕹️ 2. 操作方法</h3>
+          <div class="space-y-2 font-bold">
+            <div class="bg-purple-950/60 rounded-xl p-2.5 border border-cyan-300/30">
+              <div class="text-cyan-200 font-black text-xs mb-1">PC（キーボード）</div>
+              <ul class="space-y-0.5 text-pink-50/95">
+                <li>・ステアリング：<span class="text-yellow-300">← / →</span> または <span class="text-yellow-300">A / D</span></li>
+                <li>・アクセル / ブレーキ：<span class="text-yellow-300">↑ / ↓</span> または <span class="text-yellow-300">W / S</span></li>
+                <li>・ターボ加速：<span class="text-yellow-300">Space</span> または <span class="text-yellow-300">Shift</span></li>
+                <li>・ハート弾発射：<span class="text-yellow-300">Z / F / Enter</span></li>
+              </ul>
+            </div>
+            <div class="bg-purple-950/60 rounded-xl p-2.5 border border-pink-300/30">
+              <div class="text-pink-200 font-black text-xs mb-1">スマホ（マルチタッチ操作）</div>
+              <ul class="space-y-0.5 text-pink-50/95">
+                <li>・画面下部左右に大型のマルチタッチボタン（<span class="text-yellow-300">左・右・TURBO・ACCEL</span>）を配置。</li>
+                <li>・<span class="text-yellow-300">SHOT</span> ボタンは <span class="text-yellow-300">ACCEL</span> ボタンの真上に配置し、アクセルしながら撃ちやすく調整済み。</li>
+                <li>・誤タップ防止のため、スマホUIでは<span class="text-rose-300">ブレーキボタンは廃止</span>しています。</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. 難易度仕様 -->
+        <section class="bg-white/10 rounded-2xl p-3.5 border border-pink-300/35">
+          <h3 class="font-black text-emerald-300 text-sm sm:text-base mb-1.5">⚡ 3. 難易度仕様（タイトル画面で選択）</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 font-bold text-center">
+            <div class="bg-emerald-950/60 rounded-xl p-2 border border-emerald-400/50">
+              <div class="text-emerald-300 font-black">EASY</div>
+              <div class="text-[11px] text-white mt-0.5">敵車 5台</div>
+              <div class="text-[11px] text-emerald-200">ゆったりスピード</div>
+            </div>
+            <div class="bg-pink-950/60 rounded-xl p-2 border border-pink-400/50">
+              <div class="text-pink-300 font-black">NORMAL</div>
+              <div class="text-[11px] text-white mt-0.5">敵車 8台</div>
+              <div class="text-[11px] text-pink-200">標準スピード</div>
+            </div>
+            <div class="bg-rose-950/60 rounded-xl p-2 border border-rose-400/50">
+              <div class="text-rose-300 font-black">HARD</div>
+              <div class="text-[11px] text-white mt-0.5">敵車 14台</div>
+              <div class="text-[11px] text-rose-200">ハイスピード激戦</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. 登場キャラクター -->
+        <section class="bg-white/10 rounded-2xl p-3.5 border border-pink-300/35">
+          <h3 class="font-black text-pink-300 text-sm sm:text-base mb-1.5">👥 4. 登場キャラクター</h3>
+          <div class="space-y-2 font-bold text-[11px] sm:text-xs">
+            <div class="bg-pink-950/50 rounded-xl p-2.5 border border-pink-300/40">
+              <div class="text-pink-200 font-black">🚗 自車：舞ちゃん ＆ 白くまぬいぐるみ</div>
+              <p class="text-pink-50/90 mt-0.5">猫耳パーカー姿の舞ちゃんが運転し、助手席に白くまぬいぐるみを乗せたパステルピンクのオープンカー。</p>
+            </div>
+            <div class="bg-blue-950/60 rounded-xl p-2.5 border border-cyan-300/40">
+              <div class="text-cyan-300 font-black">🔵 平塚GL（ブルー系車）</div>
+              <p class="text-pink-50/90 mt-0.5">丸メガネ・白い口ひげ・水色ネクタイ・マウス持ちが特徴のライバル。</p>
+            </div>
+            <div class="bg-amber-950/60 rounded-xl p-2.5 border border-yellow-300/40">
+              <div class="text-amber-300 font-black">🟡 キムキム（イエロー系車）</div>
+              <p class="text-pink-50/90 mt-0.5">くるっと1本毛・グレーのサイドヘア＆口ひげ・オレンジネクタイ・ノートPCが特徴のライバル。</p>
+            </div>
+            <div class="bg-gradient-to-r from-amber-700/60 to-rose-700/60 rounded-xl p-2.5 border-2 border-yellow-300">
+              <div class="text-yellow-200 font-black">✨ 【レア敵】山ちゃん（ゴールド＆レインボー車）</div>
+              <p class="text-white mt-0.5">もこもこ黒カーリーヘア・太眉・大きな笑顔が目印！レース中（進捗40%付近）に<span class="text-yellow-300 font-black">1度だけ出現</span>し、倒すと派手な大爆発＆花火演出とともに超高得点ボーナス＋ターボ全回復！</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. スコア＆減点ルール -->
+        <section class="bg-white/10 rounded-2xl p-3.5 border border-pink-300/35">
+          <h3 class="font-black text-amber-300 text-sm sm:text-base mb-1.5">🏆 5. スコア＆減点ルール</h3>
+          <ul class="space-y-1.5 font-bold">
+            <li class="flex justify-between gap-2 bg-purple-950/50 rounded-lg px-2.5 py-1.5">
+              <span>ハート弾で通常敵車撃破</span>
+              <span class="font-num text-amber-300 shrink-0">+300 / TURBO回復</span>
+            </li>
+            <li class="flex justify-between gap-2 bg-purple-950/50 rounded-lg px-2.5 py-1.5">
+              <span>追い抜き / ニアミス</span>
+              <span class="font-num text-cyan-300 shrink-0">+200 / +300</span>
+            </li>
+            <li class="flex flex-col sm:flex-row sm:justify-between gap-0.5 sm:gap-2 bg-gradient-to-r from-amber-600/70 to-rose-600/70 rounded-lg px-2.5 py-1.5 border border-yellow-300">
+              <span class="text-yellow-200 font-black">★ レア敵「山ちゃん」撃破</span>
+              <span class="font-num text-white font-black text-[11px] sm:text-xs">+10,000（TURBO100%全回復・72個の花火大爆発）</span>
+            </li>
+            <li class="flex flex-col sm:flex-row sm:justify-between gap-0.5 sm:gap-2 bg-rose-950/60 rounded-lg px-2.5 py-1.5 border border-rose-400/40">
+              <span>ガードレール接触</span>
+              <span class="font-num text-rose-300 text-[11px] sm:text-xs">-50（減速・揺れ・警告音・0.5秒CD）</span>
+            </li>
+            <li class="flex flex-col sm:flex-row sm:justify-between gap-0.5 sm:gap-2 bg-rose-950/75 rounded-lg px-2.5 py-1.5 border border-red-400/60">
+              <span>敵車との衝突</span>
+              <span class="font-num text-red-400 text-[11px] sm:text-xs">-100（減速・押返し・揺れ・衝突音・0.6秒CD）</span>
+            </li>
+          </ul>
+          <p class="mt-2 text-[11px] text-pink-200/90 font-bold">
+            ※ スコアは0未満にはなりません。ハイスコアは自動で保存されます。
+          </p>
+        </section>
+
+        <!-- 6. サウンド -->
+        <section class="bg-white/10 rounded-2xl p-3.5 border border-pink-300/35">
+          <h3 class="font-black text-fuchsia-300 text-sm sm:text-base mb-1.5">🎵 6. サウンド</h3>
+          <p class="font-bold text-pink-50/95">
+            Web Audio APIによる<span class="text-yellow-300 font-black">5パートの豪華マルチパートBGM</span>（ドラム・ベース・コードパッド・アルペジオ・リードメロディ）＆各種効果音を搭載！プレイ画面右上の <span class="text-yellow-200 font-black">♪ ON/OFF</span> ボタンでいつでも切り替えられます。
+          </p>
+        </section>
+      </div>
+
+      <div class="shrink-0 px-4 sm:px-5 py-3 bg-purple-950/70 border-t border-pink-300/40">
+        <button type="button" id="manualCloseBtn" class="btn-start w-full py-2.5 rounded-2xl text-white font-black text-base cursor-pointer">
+          閉じる
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- リザルト画面 -->
+  <div id="resultOverlay" class="absolute inset-0 z-30 flex items-center justify-center p-4 bg-purple-950/75 hidden">
+    <div class="glass-cute rounded-3xl p-6 w-full max-w-sm text-center flex flex-col items-center gap-3">
+      <div class="px-4 py-1 rounded-full bg-gradient-to-r from-pink-500 via-fuchsia-500 to-amber-400 text-white font-black text-sm shadow">
+        🏁 GOAL! 🏁
+      </div>
+      <h2 class="text-2xl font-black text-fuchsia-800">ゴールおめでとう！舞ちゃん</h2>
+
+      <div class="w-full bg-white/95 rounded-2xl p-3.5 border-2 border-pink-200 flex flex-col gap-2 text-sm font-black">
+        <div class="flex justify-between">
+          <span class="text-fuchsia-500">難易度</span>
+          <span id="resDiff" class="font-num text-fuchsia-700">NORMAL</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-pink-500">クリアタイム</span>
+          <span id="resTime" class="font-num text-pink-600 text-lg">0.0s</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-purple-500">SCORE</span>
+          <span id="resScore" class="font-num text-fuchsia-700 text-lg">0</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-amber-500">オーバーテイク</span>
+          <span id="resOvertake" class="font-num text-amber-600">0台</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-rose-500">撃破数 (KO)</span>
+          <span id="resKo" class="font-num text-rose-600">0台</span>
+        </div>
+        <div class="flex justify-between border-t border-pink-100 pt-1.5">
+          <span class="text-cyan-600">ハイスコア</span>
+          <span id="resBest" class="font-num text-cyan-700">0</span>
+        </div>
+      </div>
+
+      <div class="flex gap-2 w-full mt-1">
+        <button type="button" id="retryBtn" class="btn-start flex-1 py-3 rounded-2xl text-white font-black text-base cursor-pointer">
+          もう一回！
+        </button>
+        <button type="button" id="resTitleBtn" class="flex-1 py-3 rounded-2xl bg-white border-2 border-pink-300 text-pink-600 font-black text-base cursor-pointer active:scale-95 transition">
+          タイトルへ
+        </button>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================
+  // 1. 豪華マルチパートBGM & 効果音（Web Audio API）
+  //    Drums / Octave Bass / Detuned Pad / Panning Arp / Echo Lead
+  // =========================================================
+  let audioCtx = null;
+  let masterGain = null;
+  let musicBus = null;
+  let delayNode = null;
+  let noiseBuffer = null;
+  let engineOsc = null;
+  let engineGain = null;
+  let bgmTimer = null;
+  let bgmStep = 0;
+  let bgmEnabled = true;
+
+  const midiToFreq = (m) => 440 * Math.pow(2, (m - 69) / 12);
+
+  function initAudio() {
+    try {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        audioCtx = new AC();
+
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = bgmEnabled ? 0.52 : 0;
+        masterGain.connect(audioCtx.destination);
+
+        const comp = audioCtx.createDynamicsCompressor();
+        comp.threshold.value = -16;
+        comp.knee.value = 18;
+        comp.ratio.value = 5;
+        comp.connect(masterGain);
+
+        musicBus = audioCtx.createGain();
+        musicBus.gain.value = 0.85;
+        musicBus.connect(comp);
+
+        delayNode = audioCtx.createDelay(1.0);
+        delayNode.delayTime.value = 0.27;
+        const delayFb = audioCtx.createGain();
+        delayFb.gain.value = 0.34;
+        const delayFilter = audioCtx.createBiquadFilter();
+        delayFilter.type = 'lowpass';
+        delayFilter.frequency.value = 2800;
+        delayNode.connect(delayFilter);
+        delayFilter.connect(delayFb);
+        delayFb.connect(delayNode);
+        const delayWet = audioCtx.createGain();
+        delayWet.gain.value = 0.32;
+        delayFilter.connect(delayWet);
+        delayWet.connect(musicBus);
+
+        noiseBuffer = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.5, audioCtx.sampleRate);
+        const data = noiseBuffer.getChannelData(0);
+        for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+
+        engineOsc = audioCtx.createOscillator();
+        engineOsc.type = 'sawtooth';
+        const engFilter = audioCtx.createBiquadFilter();
+        engFilter.type = 'lowpass';
+        engFilter.frequency.value = 320;
+        engineGain = audioCtx.createGain();
+        engineGain.gain.value = 0;
+        engineOsc.connect(engFilter);
+        engFilter.connect(engineGain);
+        engineGain.connect(masterGain);
+        engineOsc.start();
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      startBGM();
+    } catch (e) {
+      console.warn('Audio init skipped:', e);
+    }
+  }
+
+  function playKick(t) {
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(155, t);
+    o.frequency.exponentialRampToValueAtTime(42, t + 0.14);
+    g.gain.setValueAtTime(0.62, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+    o.connect(g); g.connect(musicBus);
+    o.start(t); o.stop(t + 0.2);
+  }
+
+  function playSnare(t) {
+    const src = audioCtx.createBufferSource();
+    src.buffer = noiseBuffer;
+    const f = audioCtx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.value = 1850;
+    f.Q.value = 0.8;
+    const g = audioCtx.createGain();
+    g.gain.setValueAtTime(0.32, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
+    src.connect(f); f.connect(g); g.connect(musicBus);
+    src.start(t); src.stop(t + 0.14);
+
+    const o = audioCtx.createOscillator();
+    const og = audioCtx.createGain();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(210, t);
+    o.frequency.exponentialRampToValueAtTime(110, t + 0.08);
+    og.gain.setValueAtTime(0.18, t);
+    og.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+    o.connect(og); og.connect(musicBus);
+    o.start(t); o.stop(t + 0.1);
+  }
+
+  function playHat(t, accent) {
+    const src = audioCtx.createBufferSource();
+    src.buffer = noiseBuffer;
+    const f = audioCtx.createBiquadFilter();
+    f.type = 'highpass';
+    f.frequency.value = 7200;
+    const g = audioCtx.createGain();
+    g.gain.setValueAtTime(accent ? 0.11 : 0.055, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + (accent ? 0.065 : 0.035));
+    src.connect(f); f.connect(g); g.connect(musicBus);
+    src.start(t); src.stop(t + 0.075);
+  }
+
+  function playBass(t, midi) {
+    const f = midiToFreq(midi);
+    const sub = audioCtx.createOscillator();
+    const saw = audioCtx.createOscillator();
+    const flt = audioCtx.createBiquadFilter();
+    const g = audioCtx.createGain();
+    sub.type = 'sine'; sub.frequency.setValueAtTime(f, t);
+    saw.type = 'sawtooth'; saw.frequency.setValueAtTime(f, t);
+    flt.type = 'lowpass';
+    flt.frequency.setValueAtTime(680, t);
+    flt.frequency.exponentialRampToValueAtTime(180, t + 0.11);
+    g.gain.setValueAtTime(0.24, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
+    sub.connect(g);
+    saw.connect(flt); flt.connect(g);
+    g.connect(musicBus);
+    sub.start(t); saw.start(t);
+    sub.stop(t + 0.14); saw.stop(t + 0.14);
+  }
+
+  function playPadChord(t, chordMidis, dur) {
+    const flt = audioCtx.createBiquadFilter();
+    flt.type = 'lowpass';
+    flt.frequency.setValueAtTime(420, t);
+    flt.frequency.linearRampToValueAtTime(1450, t + dur * 0.4);
+    flt.frequency.linearRampToValueAtTime(680, t + dur);
+
+    const g = audioCtx.createGain();
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(0.055, t + 0.18);
+    g.gain.linearRampToValueAtTime(0.04, t + dur - 0.15);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    flt.connect(g);
+    g.connect(musicBus);
+
+    chordMidis.forEach((m) => {
+      [-7, 7].forEach((detune) => {
+        const o = audioCtx.createOscillator();
+        o.type = 'sawtooth';
+        o.frequency.setValueAtTime(midiToFreq(m), t);
+        o.detune.value = detune;
+        o.connect(flt);
+        o.start(t);
+        o.stop(t + dur + 0.05);
+      });
+    });
+  }
+
+  function playArp(t, midi, panVal) {
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(midiToFreq(midi), t);
+    g.gain.setValueAtTime(0.075, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
+
+    if (audioCtx.createStereoPanner) {
+      const p = audioCtx.createStereoPanner();
+      p.pan.value = panVal;
+      o.connect(g); g.connect(p); p.connect(musicBus);
+      if (delayNode) p.connect(delayNode);
+    } else {
+      o.connect(g); g.connect(musicBus);
+      if (delayNode) g.connect(delayNode);
+    }
+    o.start(t); o.stop(t + 0.12);
+  }
+
+  function playLead(t, midi, dur) {
+    const o = audioCtx.createOscillator();
+    const lfo = audioCtx.createOscillator();
+    const lfoG = audioCtx.createGain();
+    const flt = audioCtx.createBiquadFilter();
+    const g = audioCtx.createGain();
+
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(midiToFreq(midi), t);
+    lfo.frequency.value = 5.6;
+    lfoG.gain.value = 3.2;
+    lfo.connect(lfoG);
+    lfoG.connect(o.frequency);
+
+    flt.type = 'lowpass';
+    flt.frequency.setValueAtTime(2400, t);
+    flt.frequency.exponentialRampToValueAtTime(1100, t + dur);
+
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(0.11, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+
+    o.connect(flt); flt.connect(g); g.connect(musicBus);
+    if (delayNode) g.connect(delayNode);
+    o.start(t); lfo.start(t);
+    o.stop(t + dur + 0.04); lfo.stop(t + dur + 0.04);
+  }
+
+  const chordProg = [
+    { bass: 41, pad: [53, 57, 60, 64], arp: [65, 69, 72, 76] },
+    { bass: 43, pad: [55, 59, 62, 64], arp: [67, 71, 74, 76] },
+    { bass: 40, pad: [52, 55, 59, 62], arp: [64, 67, 71, 74] },
+    { bass: 45, pad: [57, 60, 64, 67], arp: [69, 72, 76, 79] }
+  ];
+  const melody = [
+    { s: 0,  m: 76, d: 0.25 }, { s: 2,  m: 79, d: 0.25 }, { s: 4,  m: 81, d: 0.45 }, { s: 8,  m: 79, d: 0.25 }, { s: 12, m: 76, d: 0.35 },
+    { s: 16, m: 74, d: 0.25 }, { s: 18, m: 76, d: 0.25 }, { s: 20, m: 79, d: 0.45 }, { s: 24, m: 83, d: 0.35 }, { s: 28, m: 79, d: 0.32 },
+    { s: 32, m: 76, d: 0.25 }, { s: 34, m: 79, d: 0.25 }, { s: 36, m: 83, d: 0.45 }, { s: 40, m: 81, d: 0.25 }, { s: 44, m: 76, d: 0.35 },
+    { s: 48, m: 72, d: 0.25 }, { s: 50, m: 76, d: 0.25 }, { s: 52, m: 79, d: 0.35 }, { s: 56, m: 81, d: 0.60 }
+  ];
+
+  function startBGM() {
+    if (bgmTimer || !audioCtx) return;
+    const stepMs = 112;
+    bgmTimer = setInterval(() => {
+      if (!audioCtx || state !== 'playing' || !bgmEnabled) return;
+      const t = audioCtx.currentTime + 0.02;
+      const s64 = bgmStep % 64;
+      const s16 = bgmStep % 16;
+      const bar = Math.floor(s64 / 16);
+      const chord = chordProg[bar];
+
+      if (s16 % 4 === 0) playKick(t);
+      if (s16 === 4 || s16 === 12) playSnare(t);
+      playHat(t, s16 % 4 === 2);
+
+      if (s16 % 2 === 0) {
+        const oct = (s16 % 4 === 2) ? 12 : 0;
+        playBass(t, chord.bass + oct);
+      }
+
+      if (s16 === 0) playPadChord(t, chord.pad, (stepMs * 16) / 1000);
+
+      const arpNote = chord.arp[s16 % 4] + (s16 >= 8 ? 12 : 0);
+      playArp(t, arpNote, Math.sin(bgmStep * 0.7) * 0.55);
+
+      for (let i = 0; i < melody.length; i++) {
+        if (melody[i].s === s64) {
+          playLead(t, melody[i].m, melody[i].d);
+          break;
+        }
+      }
+      bgmStep++;
+    }, stepMs);
+  }
+
+  function playSFX(type) {
+    if (!audioCtx || !bgmEnabled) return;
+    const now = audioCtx.currentTime;
+    if (type === 'pass') {
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(660, now);
+      o.frequency.exponentialRampToValueAtTime(1180, now + 0.14);
+      g.gain.setValueAtTime(0.24, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      o.connect(g); g.connect(masterGain);
+      o.start(now); o.stop(now + 0.19);
+    } else if (type === 'hit') {
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = 'square';
+      o.frequency.setValueAtTime(135, now);
+      o.frequency.exponentialRampToValueAtTime(42, now + 0.22);
+      g.gain.setValueAtTime(0.28, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+      o.connect(g); g.connect(masterGain);
+      o.start(now); o.stop(now + 0.25);
+    } else if (type === 'shot') {
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(980, now);
+      o.frequency.exponentialRampToValueAtTime(420, now + 0.09);
+      g.gain.setValueAtTime(0.18, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.10);
+      o.connect(g); g.connect(masterGain);
+      o.start(now); o.stop(now + 0.11);
+    } else if (type === 'ko') {
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(520, now);
+      o.frequency.exponentialRampToValueAtTime(880, now + 0.12);
+      o.frequency.exponentialRampToValueAtTime(180, now + 0.24);
+      g.gain.setValueAtTime(0.22, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+      o.connect(g); g.connect(masterGain);
+      o.start(now); o.stop(now + 0.27);
+    } else if (type === 'goal') {
+      const notes = [
+        { f: 523.25, t: 0.00, d: 0.16 },
+        { f: 659.25, t: 0.12, d: 0.16 },
+        { f: 783.99, t: 0.24, d: 0.16 },
+        { f: 1046.5, t: 0.36, d: 0.55 },
+        { f: 1318.5, t: 0.48, d: 0.55 }
+      ];
+      notes.forEach(n => {
+        const osc = audioCtx.createOscillator();
+        const gn = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(n.f, now + n.t);
+        gn.gain.setValueAtTime(0.24, now + n.t);
+        gn.gain.exponentialRampToValueAtTime(0.001, now + n.t + n.d);
+        osc.connect(gn); gn.connect(masterGain);
+        osc.start(now + n.t); osc.stop(now + n.t + n.d + 0.05);
+      });
+    } else if (type === 'rareSpawn') {
+      const notes = [
+        { f: 587.33, t: 0.00, d: 0.14 },
+        { f: 739.99, t: 0.10, d: 0.14 },
+        { f: 880.00, t: 0.20, d: 0.18 },
+        { f: 1174.66, t: 0.30, d: 0.36 }
+      ];
+      notes.forEach(n => {
+        const osc = audioCtx.createOscillator();
+        const gn = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(n.f, now + n.t);
+        gn.gain.setValueAtTime(0.26, now + n.t);
+        gn.gain.exponentialRampToValueAtTime(0.001, now + n.t + n.d);
+        osc.connect(gn); gn.connect(masterGain);
+        osc.start(now + n.t); osc.stop(now + n.t + n.d + 0.04);
+      });
+    } else if (type === 'rareKo') {
+      const notes = [
+        { f: 523.25, t: 0.00, d: 0.18 },
+        { f: 659.25, t: 0.07, d: 0.18 },
+        { f: 783.99, t: 0.14, d: 0.18 },
+        { f: 1046.50, t: 0.21, d: 0.25 },
+        { f: 1318.51, t: 0.28, d: 0.30 },
+        { f: 1567.98, t: 0.35, d: 0.45 },
+        { f: 2093.00, t: 0.42, d: 0.60 }
+      ];
+      notes.forEach(n => {
+        const osc = audioCtx.createOscillator();
+        const gn = audioCtx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(n.f, now + n.t);
+        gn.gain.setValueAtTime(0.22, now + n.t);
+        gn.gain.exponentialRampToValueAtTime(0.001, now + n.t + n.d);
+        osc.connect(gn); gn.connect(masterGain);
+        osc.start(now + n.t); osc.stop(now + n.t + n.d + 0.05);
+      });
+    } else if (type === 'turbo') {
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(280, now);
+      o.frequency.exponentialRampToValueAtTime(760, now + 0.22);
+      g.gain.setValueAtTime(0.14, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+      o.connect(g); g.connect(masterGain);
+      o.start(now); o.stop(now + 0.25);
+    }
+  }
+
+  // =========================================================
+  // 2. キャンバス初期化 & ゲーム状態変数
+  // =========================================================
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  let W = 800, H = 600;
+
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = Math.floor(W * dpr);
+    canvas.height = Math.floor(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  const TRACK_LENGTH = 24000;
+  const GOAL_DISTANCE = 105000; // 約30秒で到達
+
+  let state = 'title';
+  let difficulty = 'normal';
+
+  let playerZ = 0;
+  let totalProgressZ = 0;
+  let playerX = 0;
+  let speed = 0;
+  let maxSpeed = 3800;
+  let elapsedTime = 0.0;
+  let score = 0;
+  let overtakes = 0;
+  let koCount = 0;
+  let turbo = 60;
+  let isTurbo = false;
+  let wasTurbo = false;
+  let shakeTime = 0;
+  let railCooldown = 0;
+  let collisionCooldown = 0;
+  let shotCooldown = 0;
+  let skyOffset = 0;
+  let currentCurve = 0;
+  let confetti = [];
+  let bullets = [];
+  let explosions = [];
+  let yamachanSpawned = false;
+  let bestScore = parseInt(localStorage.getItem('mai_highway_best') || '0', 10);
+
+  const keys = { left: false, right: false, up: false, down: false, turbo: false, shot: false };
+
+  const DIFF_CONFIG = {
+    easy:   { label: 'EASY',   enemyCount: 5,  maxSpeed: 3450, enemySpeedBase: 980,  badgeClass: 'bg-emerald-500 text-white' },
+    normal: { label: 'NORMAL', enemyCount: 8,  maxSpeed: 3800, enemySpeedBase: 1180, badgeClass: 'bg-pink-500 text-white' },
+    hard:   { label: 'HARD',   enemyCount: 14, maxSpeed: 4350, enemySpeedBase: 1500, badgeClass: 'bg-rose-600 text-yellow-200' }
+  };
+
+  // =========================================================
+  // 3. 時間帯（朝 → 昼 → 夕暮れ → 夜）のカラー補間
+  // =========================================================
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const lerpColor = (c1, c2, t) => {
+    const r = Math.round(lerp(c1[0], c2[0], t));
+    const g = Math.round(lerp(c1[1], c2[1], t));
+    const b = Math.round(lerp(c1[2], c2[2], t));
+    return `rgb(${r},${g},${b})`;
+  };
+
+  const TOD_FRAMES = [
+    { // 朝
+      p: 0.0,
+      skyTop: [120, 182, 245], skyMid: [255, 198, 218], skyBot: [255, 236, 200],
+      mtn: [115, 128, 178], city: [92, 98, 148],
+      grass1: [96, 178, 120], grass2: [80, 158, 104],
+      road1: [84, 78, 108], road2: [72, 66, 94],
+      curb1: [255, 142, 190], curb2: [255, 255, 255],
+      starAlpha: 0.0, cloudAlpha: 0.65, lampGlow: 0.0
+    },
+    { // 昼
+      p: 0.33,
+      skyTop: [46, 146, 240], skyMid: [118, 202, 255], skyBot: [224, 245, 255],
+      mtn: [76, 148, 118], city: [124, 152, 182],
+      grass1: [62, 182, 92], grass2: [48, 160, 78],
+      road1: [92, 96, 112], road2: [80, 84, 98],
+      curb1: [255, 94, 140], curb2: [255, 255, 255],
+      starAlpha: 0.0, cloudAlpha: 0.9, lampGlow: 0.0
+    },
+    { // 夕暮れ
+      p: 0.66,
+      skyTop: [72, 32, 108], skyMid: [228, 86, 134], skyBot: [255, 196, 120],
+      mtn: [76, 36, 96], city: [50, 22, 68],
+      grass1: [68, 52, 86], grass2: [54, 40, 72],
+      road1: [76, 62, 94], road2: [64, 52, 80],
+      curb1: [255, 126, 182], curb2: [255, 240, 248],
+      starAlpha: 0.25, cloudAlpha: 0.4, lampGlow: 0.55
+    },
+    { // 夜
+      p: 1.0,
+      skyTop: [14, 10, 42], skyMid: [38, 18, 78], skyBot: [108, 42, 124],
+      mtn: [28, 18, 56], city: [18, 12, 38],
+      grass1: [34, 22, 62], grass2: [26, 16, 48],
+      road1: [54, 46, 78], road2: [44, 38, 66],
+      curb1: [255, 79, 154], curb2: [125, 211, 252],
+      starAlpha: 0.95, cloudAlpha: 0.0, lampGlow: 1.0
+    }
+  ];
+
+  let currentTod = null;
+  function computeTod(progress) {
+    const p = Math.max(0, Math.min(1, progress));
+    let a = TOD_FRAMES[0], b = TOD_FRAMES[TOD_FRAMES.length - 1];
+    for (let i = 0; i < TOD_FRAMES.length - 1; i++) {
+      if (p >= TOD_FRAMES[i].p && p <= TOD_FRAMES[i + 1].p) {
+        a = TOD_FRAMES[i]; b = TOD_FRAMES[i + 1];
+        break;
+      }
+    }
+    const t = b.p === a.p ? 0 : (p - a.p) / (b.p - a.p);
+    return {
+      p,
+      skyTop: lerpColor(a.skyTop, b.skyTop, t),
+      skyMid: lerpColor(a.skyMid, b.skyMid, t),
+      skyBot: lerpColor(a.skyBot, b.skyBot, t),
+      mtn: lerpColor(a.mtn, b.mtn, t),
+      city: lerpColor(a.city, b.city, t),
+      grass1: lerpColor(a.grass1, b.grass1, t),
+      grass2: lerpColor(a.grass2, b.grass2, t),
+      road1: lerpColor(a.road1, b.road1, t),
+      road2: lerpColor(a.road2, b.road2, t),
+      curb1: lerpColor(a.curb1, b.curb1, t),
+      curb2: lerpColor(a.curb2, b.curb2, t),
+      starAlpha: lerp(a.starAlpha, b.starAlpha, t),
+      cloudAlpha: lerp(a.cloudAlpha, b.cloudAlpha, t),
+      lampGlow: lerp(a.lampGlow, b.lampGlow, t)
+    };
+  }
+
+  // =========================================================
+  // 4. ライバルカー（平塚GL & キムキム）定義・スポーン・描画
+  // =========================================================
+  let enemies = [];
+  const LANES = [-0.66, 0.0, 0.66];
+
+  function createEnemy(index, initialZ) {
+    const cfg = DIFF_CONFIG[difficulty] || DIFF_CONFIG.normal;
+    const isHiratsuka = (index % 2 === 0);
+    return {
+      name: isHiratsuka ? '平塚GL' : 'キムキム',
+      isRare: false,
+      bodyColor: isHiratsuka ? '#2563eb' : '#facc15',
+      trimColor: isHiratsuka ? '#67e8f9' : '#ffffff',
+      plateBg: isHiratsuka ? '#1e3a8a' : '#78350f',
+      plateText: isHiratsuka ? '#67e8f9' : '#fef08a',
+      laneX: LANES[index % LANES.length],
+      z: initialZ,
+      speed: cfg.enemySpeedBase + (isHiratsuka ? 120 : 0) + (index % 3) * 120
+    };
+  }
+
+  function createYamachan(initialZ) {
+    const cfg = DIFF_CONFIG[difficulty] || DIFF_CONFIG.normal;
+    return {
+      name: '★ 山ちゃん ★ +10,000',
+      isRare: true,
+      bodyColor: '#facc15',
+      trimColor: '#ff4f9a',
+      plateBg: '#b91c1c',
+      plateText: '#fef08a',
+      laneX: 0.0,
+      z: initialZ,
+      speed: cfg.enemySpeedBase * 0.92
+    };
+  }
+
+  function initEnemies() {
+    enemies = [];
+    const cfg = DIFF_CONFIG[difficulty] || DIFF_CONFIG.normal;
+    const count = cfg.enemyCount;
+    const spacing = Math.max(520, Math.floor(8200 / count));
+    for (let i = 0; i < count; i++) {
+      enemies.push(createEnemy(i, 950 + i * spacing));
+    }
+  }
+
+  // 敵車を相対距離 relZ 降順（奥→手前）に直接スケーリング描画
+  function drawEnemyCars() {
+    const horizonY = H * 0.44;
+    const roadBottomY = H;
+    const roadHalfW = Math.min(W * 0.46, 520);
+
+    const visible = [];
+    for (let i = 0; i < enemies.length; i++) {
+      const car = enemies[i];
+      let relZ = car.z - playerZ;
+      while (relZ < 0) relZ += TRACK_LENGTH;
+      if (relZ > 150 && relZ < 8900) {
+        visible.push({ car, relZ });
+      }
+    }
+    visible.sort((a, b) => b.relZ - a.relZ);
+
+    for (let i = 0; i < visible.length; i++) {
+      const { car, relZ } = visible[i];
+      const t = relZ / 9000;
+      const s = Math.pow(1 - t, 1.45);
+      const y = horizonY + Math.pow(1 - t, 1.85) * (roadBottomY - horizonY);
+      const curveOffset = currentCurve * (t * t) * W * 0.22;
+      const cx = W / 2 - playerX * roadHalfW * s * 1.15 + curveOffset;
+      const rw = roadHalfW * (0.04 + s * 1.12);
+      const ex = cx + car.laneX * rw;
+
+      const carW = Math.max(20, 128 * s);
+      const carH = Math.max(14, 72 * s);
+      const isRare = !!car.isRare;
+      const nowMs = performance.now();
+
+      ctx.save();
+      ctx.translate(ex, y);
+
+      // レア「山ちゃん」専用の派手なレインボーアンダーグロー＆ネオンオーラ＆回転スター
+      if (isRare) {
+        const hue = (nowMs * 0.28) % 360;
+        const glowGrad = ctx.createRadialGradient(0, -carH * 0.4, carW * 0.1, 0, -carH * 0.4, carW * 1.15);
+        glowGrad.addColorStop(0, `hsla(${hue}, 100%, 60%, 0.72)`);
+        glowGrad.addColorStop(0.5, `hsla(${(hue + 120) % 360}, 100%, 55%, 0.38)`);
+        glowGrad.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = glowGrad;
+        ctx.beginPath();
+        ctx.arc(0, -carH * 0.4, carW * 1.15, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 虹色アンダーグロー
+        ctx.fillStyle = `hsla(${hue}, 100%, 60%, 0.85)`;
+        ctx.beginPath();
+        ctx.ellipse(0, 2, carW * 0.76, Math.max(5, carH * 0.22), 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 周囲を回るキラキラの星パーティクル
+        for (let k = 0; k < 6; k++) {
+          const ang = nowMs * 0.004 + (k * Math.PI * 2) / 6;
+          const sx = Math.cos(ang) * carW * 0.88;
+          const sy = -carH * 0.75 + Math.sin(ang) * carH * 0.65;
+          ctx.fillStyle = k % 2 === 0 ? '#fef08a' : '#ff4f9a';
+          ctx.font = `900 ${Math.max(10, Math.round(24 * s))}px sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('★', sx, sy);
+        }
+      }
+
+      // 影
+      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      // 車体（レア「山ちゃん」はゴールド＆レインボー枠で超派手）
+      if (isRare) {
+        const hue = (nowMs * 0.35) % 360;
+        const bodyGrad = ctx.createLinearGradient(-carW * 0.5, 0, carW * 0.5, -carH);
+        bodyGrad.addColorStop(0, '#fde047');
+        bodyGrad.addColorStop(0.5, '#f59e0b');
+        bodyGrad.addColorStop(1, '#fef08a');
+        ctx.fillStyle = bodyGrad;
+        ctx.strokeStyle = `hsl(${hue}, 100%, 65%)`;
+        ctx.lineWidth = Math.max(2, 5 * s);
+      } else {
+        ctx.fillStyle = car.bodyColor;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = Math.max(1.2, 3 * s);
+      }
+      ctx.beginPath();
+      ctx.roundRect(-carW * 0.5, -carH * 0.72, carW, carH * 0.62, Math.max(3, 10 * s));
+      ctx.fill();
+      ctx.stroke();
+
+      // キャビン
+      // ドライバーキャラクター描画（平塚GL / キムキム / レア山ちゃん）
+      const isHiratsuka = (car.name === '平塚GL');
+      const headY = -carH * 1.16;
+      const headR = Math.max(5, carW * (isRare ? 0.28 : 0.22));
+
+      if (isRare) {
+        // 山ちゃん：もこもこ黒カーリーヘア＆富士額、大きめの耳、太眉、ニッコリ閉じた目、広い鼻、真っ赤な大口、紺色の服
+        // 紺色の服
+        ctx.fillStyle = '#1e3a8a';
+        ctx.strokeStyle = '#111111';
+        ctx.lineWidth = Math.max(1.2, 2.2 * s);
+        ctx.beginPath();
+        ctx.moveTo(-headR * 0.55, headY + headR * 0.9);
+        ctx.lineTo(0, headY + headR * 0.55);
+        ctx.lineTo(headR * 0.55, headY + headR * 0.9);
+        ctx.lineTo(headR * 0.55, headY + headR * 1.35);
+        ctx.lineTo(-headR * 0.55, headY + headR * 1.35);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // 大きめの耳
+        ctx.fillStyle = '#f2a279';
+        ctx.beginPath();
+        ctx.ellipse(-headR * 1.08, headY + headR * 0.05, headR * 0.26, headR * 0.34, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(headR * 1.08, headY + headR * 0.05, headR * 0.26, headR * 0.34, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // もこもこ黒カーリーヘア
+        ctx.fillStyle = '#231f20';
+        const puffs = [
+          [-0.85, -0.45, 0.36], [-0.62, -0.82, 0.36], [-0.28, -0.98, 0.36],
+          [0, -1.02, 0.36],
+          [0.28, -0.98, 0.36], [0.62, -0.82, 0.36], [0.85, -0.45, 0.36]
+        ];
+        for (let pIdx = 0; pIdx < puffs.length; pIdx++) {
+          ctx.beginPath();
+          ctx.arc(puffs[pIdx][0] * headR, headY + puffs[pIdx][1] * headR, puffs[pIdx][2] * headR, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 顔と富士額
+        ctx.fillStyle = '#f2a279';
+        ctx.strokeStyle = '#111111';
+        ctx.beginPath();
+        ctx.moveTo(-headR * 0.85, headY - headR * 0.38);
+        ctx.quadraticCurveTo(-headR * 0.85, headY - headR * 0.78, -headR * 0.35, headY - headR * 0.78);
+        ctx.quadraticCurveTo(0, headY - headR * 0.50, headR * 0.35, headY - headR * 0.78);
+        ctx.quadraticCurveTo(headR * 0.85, headY - headR * 0.78, headR * 0.85, headY - headR * 0.38);
+        ctx.lineTo(headR * 0.85, headY + headR * 0.2);
+        ctx.quadraticCurveTo(headR * 0.82, headY + headR * 0.92, 0, headY + headR * 0.92);
+        ctx.quadraticCurveTo(-headR * 0.82, headY + headR * 0.92, -headR * 0.85, headY + headR * 0.2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // 太眉
+        ctx.strokeStyle = '#111111';
+        ctx.lineWidth = Math.max(2, 3.8 * s);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-headR * 0.62, headY - headR * 0.34);
+        ctx.quadraticCurveTo(-headR * 0.38, headY - headR * 0.45, -headR * 0.16, headY - headR * 0.32);
+        ctx.moveTo(headR * 0.16, headY - headR * 0.32);
+        ctx.quadraticCurveTo(headR * 0.38, headY - headR * 0.45, headR * 0.62, headY - headR * 0.34);
+        ctx.stroke();
+
+        // ニッコリ閉じた目
+        ctx.lineWidth = Math.max(1.4, 2.4 * s);
+        ctx.beginPath();
+        ctx.moveTo(-headR * 0.56, headY - headR * 0.08);
+        ctx.quadraticCurveTo(-headR * 0.36, headY - headR * 0.28, -headR * 0.16, headY - headR * 0.08);
+        ctx.moveTo(headR * 0.16, headY - headR * 0.08);
+        ctx.quadraticCurveTo(headR * 0.36, headY - headR * 0.28, headR * 0.56, headY - headR * 0.08);
+        ctx.stroke();
+
+        // 少し横に広い鼻
+        ctx.lineWidth = Math.max(1, 1.8 * s);
+        ctx.beginPath();
+        ctx.moveTo(-headR * 0.18, headY + headR * 0.14);
+        ctx.quadraticCurveTo(0, headY + headR * 0.04, headR * 0.18, headY + headR * 0.14);
+        ctx.stroke();
+
+        // 大きく開けた真っ赤な笑顔の口
+        ctx.fillStyle = '#dc2626';
+        ctx.strokeStyle = '#111111';
+        ctx.lineWidth = Math.max(1.2, 2.2 * s);
+        ctx.beginPath();
+        ctx.moveTo(-headR * 0.54, headY + headR * 0.28);
+        ctx.quadraticCurveTo(0, headY + headR * 0.22, headR * 0.54, headY + headR * 0.28);
+        ctx.quadraticCurveTo(headR * 0.48, headY + headR * 0.78, 0, headY + headR * 0.78);
+        ctx.quadraticCurveTo(-headR * 0.48, headY + headR * 0.78, -headR * 0.54, headY + headR * 0.28);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else if (isHiratsuka) {
+        // 平塚GL：うねうね1本毛・青い丸メガネ・白ひげ
+        ctx.strokeStyle = '#111111';
+        ctx.lineWidth = Math.max(1.2, 2.2 * s);
+        ctx.beginPath();
+        ctx.moveTo(0, headY - headR);
+        ctx.quadraticCurveTo(-headR * 0.35, headY - headR * 1.45, headR * 0.2, headY - headR * 1.65);
+        ctx.stroke();
+
+        ctx.fillStyle = '#fbd1c0';
+        ctx.beginPath();
+        ctx.ellipse(0, headY, headR * 1.05, headR * 0.88, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#111111';
+        ctx.beginPath();
+        ctx.arc(-headR * 0.88, headY - headR * 0.35, headR * 0.24, 0, Math.PI * 2);
+        ctx.arc(headR * 0.88, headY - headR * 0.35, headR * 0.24, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#bae6fd';
+        ctx.beginPath();
+        ctx.arc(-headR * 0.42, headY - headR * 0.05, headR * 0.32, 0, Math.PI * 2);
+        ctx.arc(headR * 0.42, headY - headR * 0.05, headR * 0.32, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.ellipse(0, headY + headR * 0.42, headR * 0.56, headR * 0.22, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        // キムキム：アホ毛・灰色の横髪・困り眉・灰色のちょび髭
+        ctx.strokeStyle = '#451a03';
+        ctx.lineWidth = Math.max(1.2, 2.2 * s);
+        ctx.beginPath();
+        ctx.moveTo(0, headY - headR);
+        ctx.quadraticCurveTo(headR * 0.35, headY - headR * 1.55, headR * 0.65, headY - headR * 1.3);
+        ctx.stroke();
+
+        ctx.fillStyle = '#9ca3af';
+        ctx.beginPath();
+        ctx.arc(-headR * 0.92, headY - headR * 0.25, headR * 0.28, 0, Math.PI * 2);
+        ctx.arc(headR * 0.92, headY - headR * 0.25, headR * 0.28, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#fcd5c5';
+        ctx.beginPath();
+        ctx.ellipse(0, headY, headR * 0.98, headR * 0.88, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(-headR * 0.65, headY - headR * 0.36);
+        ctx.lineTo(-headR * 0.22, headY - headR * 0.24);
+        ctx.moveTo(headR * 0.65, headY - headR * 0.36);
+        ctx.lineTo(headR * 0.22, headY - headR * 0.24);
+        ctx.stroke();
+
+        ctx.fillStyle = '#451a03';
+        ctx.beginPath();
+        ctx.arc(-headR * 0.38, headY - headR * 0.04, Math.max(1.2, headR * 0.12), 0, Math.PI * 2);
+        ctx.arc(headR * 0.38, headY - headR * 0.04, Math.max(1.2, headR * 0.12), 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#9ca3af';
+        ctx.lineWidth = Math.max(2, 3.6 * s);
+        ctx.beginPath();
+        ctx.moveTo(-headR * 0.45, headY + headR * 0.36);
+        ctx.quadraticCurveTo(0, headY + headR * 0.18, headR * 0.45, headY + headR * 0.36);
+        ctx.stroke();
+      }
+
+      // 太枠ネームプレート
+      if (s > 0.10) {
+        const fontSize = Math.max(9, Math.min(isRare ? 20 : 18, Math.round((isRare ? 25 : 22) * s)));
+        ctx.font = `900 ${fontSize}px "M PLUS Rounded 1c", sans-serif`;
+        const textW = ctx.measureText(car.name).width;
+        const padX = Math.max(6, 10 * s);
+        const padY = Math.max(3, 5 * s);
+        const plateW = textW + padX * 2;
+        const plateH = fontSize + padY * 2;
+        const plateY = headY - headR * (isRare ? 1.55 : 1.45) - plateH;
+
+        ctx.fillStyle = car.plateBg;
+        ctx.strokeStyle = isRare ? '#fde047' : '#ffffff';
+        ctx.lineWidth = Math.max(1.8, (isRare ? 4 : 2.5) * s);
+        ctx.beginPath();
+        ctx.roundRect(-plateW / 2, plateY, plateW, plateH, Math.max(4, 7 * s));
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = car.plateText;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(car.name, 0, plateY + plateH / 2 + 0.5);
+      }
+
+      ctx.restore();
+    }
+  }
+
+  // =========================================================
+  // 5. ハート弾（ショット）＆爆発パーティクル
+  // =========================================================
+  function fireBullet() {
+    if (state !== 'playing' || shotCooldown > 0) return;
+    shotCooldown = 0.22;
+    // 下げた自車位置に合わせて発射距離を調整
+    bullets.push({
+      x: playerX,
+      z: W < 640 ? 440 : 260,
+      speed: 6200,
+      life: 1.5
+    });
+    playSFX('shot');
+  }
+
+  function spawnExplosion(relZ, laneX) {
+    const colors = ['#ff4f9a', '#fde047', '#67e8f9', '#ffffff', '#fb7185'];
+    for (let i = 0; i < 16; i++) {
+      explosions.push({
+        relZ,
+        laneX,
+        vx: (Math.random() - 0.5) * 1.4,
+        vy: (Math.random() - 0.5) * 1.6,
+        size: 6 + Math.random() * 10,
+        color: colors[i % colors.length],
+        life: 0.45 + Math.random() * 0.25,
+        maxLife: 0.7
+      });
+    }
+  }
+
+  // レア「山ちゃん」撃破時の超派手な大爆発＆花火パーティクル
+  function spawnMegaExplosion(relZ, laneX) {
+    const colors = ['#fde047', '#ff4f9a', '#67e8f9', '#facc15', '#ffffff', '#fb7185', '#a78bfa'];
+    for (let i = 0; i < 72; i++) {
+      const ang = (Math.PI * 2 * i) / 72 + (Math.random() - 0.5) * 0.2;
+      const spd = 1.1 + Math.random() * 2.6;
+      explosions.push({
+        relZ,
+        laneX,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        size: 10 + Math.random() * 18,
+        color: colors[i % colors.length],
+        life: 0.85 + Math.random() * 0.55,
+        maxLife: 1.4
+      });
+    }
+  }
+
+  function drawBulletsAndExplosions() {
+    const horizonY = H * 0.44;
+    const roadBottomY = H;
+    const roadHalfW = Math.min(W * 0.46, 520);
+
+    for (let i = 0; i < bullets.length; i++) {
+      const b = bullets[i];
+      if (b.z <= 120 || b.z >= 9000) continue;
+      const t = b.z / 9000;
+      const s = Math.pow(1 - t, 1.45);
+      const y = horizonY + Math.pow(1 - t, 1.85) * (roadBottomY - horizonY) - Math.max(10, 36 * s);
+      const curveOffset = currentCurve * (t * t) * W * 0.22;
+      const cx = W / 2 - playerX * roadHalfW * s * 1.15 + curveOffset;
+      const rw = roadHalfW * (0.04 + s * 1.12);
+      const bx = cx + b.x * rw;
+      const r = Math.max(6, 22 * s);
+
+      ctx.save();
+      ctx.translate(bx, y);
+      ctx.shadowColor = '#ff4f9a';
+      ctx.shadowBlur = 16;
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.65, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#ff4f9a';
+      ctx.lineWidth = Math.max(2, 4 * s);
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `900 ${Math.max(10, Math.round(18 * s))}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('❤', 0, 1);
+      ctx.restore();
+    }
+
+    for (let i = 0; i < explosions.length; i++) {
+      const ex = explosions[i];
+      const t = Math.max(0.02, Math.min(0.98, ex.relZ / 9000));
+      const s = Math.pow(1 - t, 1.45);
+      const baseY = horizonY + Math.pow(1 - t, 1.85) * (roadBottomY - horizonY) - Math.max(16, 48 * s);
+      const curveOffset = currentCurve * (t * t) * W * 0.22;
+      const cx = W / 2 - playerX * roadHalfW * s * 1.15 + curveOffset;
+      const rw = roadHalfW * (0.04 + s * 1.12);
+      const age = 1 - ex.life / ex.maxLife;
+      const px = cx + ex.laneX * rw + ex.vx * age * 140 * s;
+      const py = baseY + ex.vy * age * 140 * s;
+
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, ex.life / ex.maxLife);
+      ctx.fillStyle = ex.color;
+      ctx.beginPath();
+      ctx.arc(px, py, Math.max(2, ex.size * s * 1.4), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  // フローティング演出
+  const fxLayer = document.getElementById('fxLayer');
+  function spawnPopText(text, color) {
+    const el = document.createElement('div');
+    el.className = 'pop-text text-2xl sm:text-3xl';
+    el.style.left = (38 + Math.random() * 24) + '%';
+    el.style.top = (42 + Math.random() * 10) + '%';
+    el.style.color = color || '#fde047';
+    el.textContent = text;
+    fxLayer.appendChild(el);
+    setTimeout(() => el.remove(), 920);
+  }
+
+  function showCenterBanner(text) {
+    const b = document.getElementById('centerBanner');
+    b.textContent = text;
+    b.classList.remove('hidden');
+    setTimeout(() => b.classList.add('hidden'), 1300);
+  }
+
+  // =========================================================
+  // 6. 背景・道路・ゴールアーチ・自車・紙吹雪の描画
+  // =========================================================
+  function getRoadCurve(z) {
+    return Math.sin(z * 0.00055) * 0.55 + Math.cos(z * 0.00028) * 0.35;
+  }
+
+  function drawBackground() {
+    const horizonY = H * 0.44;
+    const tod = currentTod || computeTod(0);
+
+    const sky = ctx.createLinearGradient(0, 0, 0, horizonY);
+    sky.addColorStop(0, tod.skyTop);
+    sky.addColorStop(0.55, tod.skyMid);
+    sky.addColorStop(1, tod.skyBot);
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, horizonY + 4);
+
+    if (tod.starAlpha > 0.02) {
+      ctx.fillStyle = `rgba(255,255,255,${tod.starAlpha.toFixed(2)})`;
+      for (let i = 0; i < 36; i++) {
+        const sx = ((i * 197 + skyOffset * 18) % W + W) % W;
+        const sy = (i * 53) % (horizonY * 0.65);
+        const twinkle = (Math.sin(performance.now() * 0.004 + i) > 0.2) ? 2.6 : 1.5;
+        ctx.fillRect(sx, sy, twinkle, twinkle);
+      }
+    }
+
+    const p = tod.p;
+    if (p < 0.78) {
+      const sunT = p / 0.78;
+      const sunX = W * 0.5 - currentCurve * 45 + (sunT - 0.5) * W * 0.32;
+      const sunY = horizonY - Math.sin(sunT * Math.PI) * (horizonY * 0.55) - Math.min(W, H) * 0.04;
+      const sunR = Math.min(W, H) * (p > 0.5 ? 0.13 : 0.09);
+      const sunGrad = ctx.createRadialGradient(sunX, sunY, sunR * 0.15, sunX, sunY, sunR * 1.15);
+      sunGrad.addColorStop(0, '#fffce0');
+      sunGrad.addColorStop(0.7, p > 0.5 ? '#ff9f43' : '#ffe680');
+      sunGrad.addColorStop(1, p > 0.5 ? 'rgba(255,79,154,0)' : 'rgba(255,255,255,0)');
+      ctx.fillStyle = sunGrad;
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, sunR * 1.15, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      const moonX = W * 0.72 - currentCurve * 35;
+      const moonY = horizonY * 0.36;
+      const moonR = Math.min(W, H) * 0.075;
+      ctx.fillStyle = '#fef9c3';
+      ctx.shadowColor = '#fde047';
+      ctx.shadowBlur = 18;
+      ctx.beginPath();
+      ctx.arc(moonX, moonY, moonR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = tod.skyTop;
+      ctx.beginPath();
+      ctx.arc(moonX + moonR * 0.36, moonY - moonR * 0.18, moonR * 0.85, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    if (tod.cloudAlpha > 0.05) {
+      ctx.fillStyle = `rgba(255,255,255,${(tod.cloudAlpha * 0.72).toFixed(2)})`;
+      for (let i = 0; i < 6; i++) {
+        const cx = ((i * 290 + skyOffset * 70 + performance.now() * 0.012) % (W + 240)) - 120;
+        const cy = horizonY * (0.24 + (i % 3) * 0.14);
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, 52, 16, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx - 24, cy + 5, 30, 12, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx + 26, cy + 5, 34, 13, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    ctx.fillStyle = tod.mtn;
+    ctx.beginPath();
+    ctx.moveTo(0, horizonY);
+    for (let x = 0; x <= W + 40; x += 40) {
+      const y = horizonY - 22 - Math.sin((x + skyOffset * 180) * 0.008) * 32 - Math.cos((x + skyOffset * 110) * 0.017) * 18;
+      ctx.lineTo(x, y);
+    }
+    ctx.lineTo(W, horizonY);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = tod.city;
+    for (let i = 0; i < 22; i++) {
+      const bw = 28 + (i % 4) * 14;
+      const bh = 18 + ((i * 29) % 48);
+      const bx = ((i * 78 + skyOffset * 260) % (W + 120) + (W + 120)) % (W + 120) - 60;
+      ctx.fillRect(bx, horizonY - bh, bw, bh);
+      if (tod.lampGlow > 0.3) {
+        ctx.fillStyle = `rgba(253,224,71,${(tod.lampGlow * 0.7).toFixed(2)})`;
+        ctx.fillRect(bx + 6, horizonY - bh + 8, 4, 4);
+        ctx.fillRect(bx + 14, horizonY - bh + 18, 4, 4);
+        ctx.fillStyle = tod.city;
+      }
+    }
+
+    ctx.fillStyle = tod.grass2;
+    ctx.fillRect(0, horizonY, W, H - horizonY);
+  }
+
+  function drawRoad() {
+    const horizonY = H * 0.44;
+    const roadBottomY = H;
+    const strips = 140;
+    const roadHalfW = Math.min(W * 0.46, 520);
+    const tod = currentTod || computeTod(0);
+
+    for (let i = strips; i >= 1; i--) {
+      const t1 = i / strips;
+      const t2 = (i - 1) / strips;
+      const y1 = horizonY + Math.pow(1 - t1, 1.85) * (roadBottomY - horizonY);
+      const y2 = horizonY + Math.pow(1 - t2, 1.85) * (roadBottomY - horizonY);
+      const z2 = t2 * 9000;
+
+      const s1 = Math.pow(1 - t1, 1.45);
+      const s2 = Math.pow(1 - t2, 1.45);
+
+      const curveOffset1 = currentCurve * (t1 * t1) * W * 0.22;
+      const curveOffset2 = currentCurve * (t2 * t2) * W * 0.22;
+
+      const cx1 = W / 2 - playerX * roadHalfW * s1 * 1.15 + curveOffset1;
+      const cx2 = W / 2 - playerX * roadHalfW * s2 * 1.15 + curveOffset2;
+
+      const rw1 = roadHalfW * (0.04 + s1 * 1.12);
+      const rw2 = roadHalfW * (0.04 + s2 * 1.12);
+
+      const stripeIdx = Math.floor((playerZ + z2) / 360);
+      const isAlt = (stripeIdx % 2 === 0);
+
+      ctx.fillStyle = isAlt ? tod.grass1 : tod.grass2;
+      ctx.fillRect(0, y1, W, y2 - y1 + 1.5);
+
+      ctx.fillStyle = isAlt ? tod.curb1 : tod.curb2;
+      ctx.beginPath();
+      ctx.moveTo(cx1 - rw1 * 1.12, y1);
+      ctx.lineTo(cx1 + rw1 * 1.12, y1);
+      ctx.lineTo(cx2 + rw2 * 1.12, y2 + 1);
+      ctx.lineTo(cx2 - rw2 * 1.12, y2 + 1);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = isAlt ? tod.road1 : tod.road2;
+      ctx.beginPath();
+      ctx.moveTo(cx1 - rw1, y1);
+      ctx.lineTo(cx1 + rw1, y1);
+      ctx.lineTo(cx2 + rw2, y2 + 1);
+      ctx.lineTo(cx2 - rw2, y2 + 1);
+      ctx.closePath();
+      ctx.fill();
+
+      if (stripeIdx % 2 === 0) {
+        ctx.fillStyle = 'rgba(255, 240, 248, 0.85)';
+        [-0.33, 0.33].forEach((lane) => {
+          const lx1 = cx1 + rw1 * lane;
+          const lx2 = cx2 + rw2 * lane;
+          const lw1 = Math.max(1, rw1 * 0.025);
+          const lw2 = Math.max(1, rw2 * 0.025);
+          ctx.beginPath();
+          ctx.moveTo(lx1 - lw1, y1);
+          ctx.lineTo(lx1 + lw1, y1);
+          ctx.lineTo(lx2 + lw2, y2 + 1);
+          ctx.lineTo(lx2 - lw2, y2 + 1);
+          ctx.closePath();
+          ctx.fill();
+        });
+      }
+
+      if (i % 12 === 0 && t2 > 0.06) {
+        const poleH = 85 * s2;
+        [-1.24, 1.24].forEach((side) => {
+          const px = cx2 + rw2 * side;
+          ctx.fillStyle = '#e2e8f0';
+          ctx.fillRect(px - 2 * s2, y2 - poleH, Math.max(1.5, 4 * s2), poleH);
+          if (tod.lampGlow > 0.2) {
+            ctx.save();
+            ctx.shadowColor = '#fde047';
+            ctx.shadowBlur = 14 * tod.lampGlow;
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath();
+            ctx.arc(px, y2 - poleH, Math.max(2, 7.5 * s2), 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          } else {
+            ctx.fillStyle = '#fef9c3';
+            ctx.beginPath();
+            ctx.arc(px, y2 - poleH, Math.max(2, 6 * s2), 0, Math.PI * 2);
+            ctx.fill();
+          }
+        });
+      }
+    }
+  }
+
+  function drawGoalArch() {
+    const relZ = GOAL_DISTANCE - totalProgressZ;
+    if (relZ <= 120 || relZ >= 9000) return;
+
+    const horizonY = H * 0.44;
+    const roadBottomY = H;
+    const roadHalfW = Math.min(W * 0.46, 520);
+
+    const t = relZ / 9000;
+    const s = Math.pow(1 - t, 1.45);
+    const y = horizonY + Math.pow(1 - t, 1.85) * (roadBottomY - horizonY);
+    const curveOffset = currentCurve * (t * t) * W * 0.22;
+    const cx = W / 2 - playerX * roadHalfW * s * 1.15 + curveOffset;
+    const rw = roadHalfW * (0.04 + s * 1.12);
+
+    ctx.save();
+    const checks = 12;
+    const cw = (rw * 2) / checks;
+    const ch = Math.max(4, 24 * s);
+    for (let i = 0; i < checks; i++) {
+      ctx.fillStyle = i % 2 === 0 ? '#ffffff' : '#111827';
+      ctx.fillRect(cx - rw + i * cw, y - ch / 2, cw + 0.5, ch / 2);
+      ctx.fillStyle = i % 2 === 1 ? '#ffffff' : '#111827';
+      ctx.fillRect(cx - rw + i * cw, y, cw + 0.5, ch / 2);
+    }
+
+    const pillarW = Math.max(4, 22 * s);
+    const archH = Math.max(24, 190 * s);
+    ctx.fillStyle = '#ff4f9a';
+    ctx.fillRect(cx - rw * 1.12 - pillarW, y - archH, pillarW, archH);
+    ctx.fillRect(cx + rw * 1.12, y - archH, pillarW, archH);
+
+    const bannerH = Math.max(12, 54 * s);
+    ctx.fillStyle = '#1e1b4b';
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = Math.max(1.5, 4 * s);
+    ctx.beginPath();
+    ctx.roundRect(cx - rw * 1.18, y - archH - bannerH * 0.4, rw * 2.36, bannerH, Math.max(3, 10 * s));
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#fef08a';
+    ctx.font = `900 ${Math.max(8, Math.round(30 * s))}px "M PLUS Rounded 1c", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('🏁 GOAL! 🏁', cx, y - archH + bannerH * 0.12);
+    ctx.restore();
+  }
+
+  function spawnConfetti() {
+    confetti = [];
+    const colors = ['#ff4f9a', '#fde047', '#67e8f9', '#ffffff', '#a78bfa', '#4ade80'];
+    for (let i = 0; i < 110; i++) {
+      confetti.push({
+        x: Math.random() * W,
+        y: -Math.random() * H * 0.6,
+        vx: (Math.random() - 0.5) * 140,
+        vy: 140 + Math.random() * 200,
+        size: 6 + Math.random() * 8,
+        color: colors[i % colors.length],
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 8
+      });
+    }
+  }
+
+  function updateAndDrawConfetti(dt) {
+    for (let i = 0; i < confetti.length; i++) {
+      const c = confetti[i];
+      c.x += c.vx * dt;
+      c.y += c.vy * dt;
+      c.rot += c.vrot * dt;
+      if (c.y > H + 20) { c.y = -20; c.x = Math.random() * W; }
+      ctx.save();
+      ctx.translate(c.x, c.y);
+      ctx.rotate(c.rot);
+      ctx.fillStyle = c.color;
+      ctx.fillRect(-c.size / 2, -c.size / 3, c.size, c.size * 0.66);
+      ctx.restore();
+    }
+  }
+
+  // 自車（位置を下げて前方の視界を広く確保：スマホ H - 95、PC H - 36）
+  function drawPlayerCar(steer, time) {
+    const px = W / 2;
+    const py = W < 640 ? (H - 95) : (H - 36);
+    const bounce = speed > 60 ? Math.sin(time * 28) * (isTurbo ? 4 : 1.8) : 0;
+    const scale = Math.min(1.06, Math.max(0.72, W / 960));
+
+    ctx.save();
+    ctx.translate(px, py + bounce);
+    ctx.scale(scale, scale);
+    ctx.rotate(steer * 0.06);
+
+    if (isTurbo) {
+      const fH = 28 + Math.random() * 18;
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath(); ctx.ellipse(-34, -8, 12, fH, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(34, -8, 12, fH, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ff4f9a';
+      ctx.beginPath(); ctx.ellipse(-34, -6, 6, fH * 0.65, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(34, -6, 6, fH * 0.65, 0, 0, Math.PI * 2); ctx.fill();
+    }
+
+    ctx.fillStyle = 'rgba(0,0,0,0.48)';
+    ctx.beginPath(); ctx.ellipse(0, 0, 88, 14, 0, 0, Math.PI * 2); ctx.fill();
+
+    ctx.fillStyle = '#1e1b4b';
+    ctx.fillRect(-76, -34, 24, 34);
+    ctx.fillRect(52, -34, 24, 34);
+
+    // 白くまぬいぐるみ（助手席）
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#3b2c2a';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(20, -106, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(46, -106, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(33, -94, 16, 14, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    // 舞ちゃん後ろ姿（灰茶髪＋ピンク猫耳）
+    ctx.fillStyle = '#b9a59f';
+    ctx.beginPath(); ctx.ellipse(-16, -98, 26, 28, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#f9c5d5';
+    ctx.beginPath(); ctx.moveTo(-36, -116); ctx.lineTo(-28, -142); ctx.lineTo(-16, -120); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-14, -120); ctx.lineTo(-2, -142); ctx.lineTo(6, -116); ctx.closePath(); ctx.fill(); ctx.stroke();
+
+    // パステルピンクのオープンカー
+    ctx.fillStyle = '#ff8bc2';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect(-78, -74, 156, 56, 18);
+    ctx.fill();
+    ctx.stroke();
+
+    // ナンバープレート
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.roundRect(-26, -46, 52, 20, 5); ctx.fill();
+    ctx.fillStyle = '#db2777';
+    ctx.font = '900 11px "Orbitron", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('MAI-1', 0, -35);
+
+    // テールランプ
+    ctx.fillStyle = '#ff2a5f';
+    ctx.beginPath(); ctx.arc(-56, -48, 10, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(56, -48, 10, 0, Math.PI * 2); ctx.fill();
+
+    ctx.restore();
+  }
+
+  // =========================================================
+  // 7. メインループ＆イベント
+  // =========================================================
+  let lastTime = performance.now();
+
+  function update(dt) {
+    if (state === 'title') {
+      playerZ = (playerZ + 1100 * dt) % TRACK_LENGTH;
+      currentCurve = getRoadCurve(playerZ);
+      skyOffset += currentCurve * dt * 0.4;
+      currentTod = computeTod((performance.now() * 0.00004) % 1);
+      return;
+    }
+
+    if (state === 'result') {
+      currentTod = computeTod(1.0);
+      return;
+    }
+
+    elapsedTime += dt;
+
+    isTurbo = keys.turbo && turbo > 2;
+    if (isTurbo && !wasTurbo) playSFX('turbo');
+    wasTurbo = isTurbo;
+
+    const accel = isTurbo ? 3400 : 2100;
+    const decel = -1300;
+    const limit = isTurbo ? maxSpeed * 1.32 : maxSpeed;
+
+    if (isTurbo) {
+      turbo = Math.max(0, turbo - dt * 26);
+      speed += accel * dt;
+    } else if (keys.up) {
+      speed += accel * dt;
+    } else if (keys.down) {
+      speed -= 3400 * dt;
+    } else {
+      speed += decel * dt;
+    }
+
+    if (Math.abs(playerX) > 1.0 && speed > 1400) speed -= 2400 * dt;
+    speed = Math.max(0, Math.min(limit, speed));
+
+    const speedRatio = speed / maxSpeed;
+    currentCurve = getRoadCurve(playerZ);
+    skyOffset += currentCurve * speedRatio * dt * 0.85;
+
+    let steer = 0;
+    if (keys.left) steer = -1;
+    if (keys.right) steer = 1;
+    playerX += steer * dt * 1.65 * Math.max(0.3, speedRatio);
+    playerX -= currentCurve * speedRatio * dt * 0.36;
+    playerX = Math.max(-1.35, Math.min(1.35, playerX));
+
+    // ガードレール衝突＆減点（-50）
+    if (railCooldown > 0) railCooldown = Math.max(0, railCooldown - dt);
+    if (collisionCooldown > 0) collisionCooldown = Math.max(0, collisionCooldown - dt);
+    if (Math.abs(playerX) > 0.98 && railCooldown <= 0 && speed > 400) {
+      railCooldown = 0.5;
+      score = Math.max(0, score - 50);
+      speed = Math.max(600, speed * 0.82);
+      shakeTime = 0.22;
+      playSFX('hit');
+      spawnPopText('-50! ガードレール!', '#fb7185');
+    }
+
+    // ハート弾発射＆撃破判定
+    if (shotCooldown > 0) shotCooldown = Math.max(0, shotCooldown - dt);
+    if (keys.shot) fireBullet();
+
+    for (let i = bullets.length - 1; i >= 0; i--) {
+      const b = bullets[i];
+      b.z += b.speed * dt;
+      b.life -= dt;
+      let hit = false;
+
+      for (let j = 0; j < enemies.length; j++) {
+        const car = enemies[j];
+        let relZ = car.z - playerZ;
+        while (relZ < 0) relZ += TRACK_LENGTH;
+        const hitW = car.isRare ? 0.45 : 0.38;
+        if (Math.abs(relZ - b.z) < 480 && Math.abs(car.laneX - b.x) < hitW) {
+          hit = true;
+          koCount++;
+          if (car.isRare) {
+            score += 10000;
+            turbo = 100;
+            shakeTime = 0.65;
+            playSFX('rareKo');
+            spawnMegaExplosion(relZ, car.laneX);
+            spawnPopText('★山ちゃん撃破!! +10,000★', '#fde047');
+            enemies.splice(j, 1);
+          } else {
+            score += 300;
+            turbo = Math.min(100, turbo + 12);
+            playSFX('ko');
+            spawnExplosion(relZ, car.laneX);
+            spawnPopText('撃破! +300', '#fde047');
+            car.z = (playerZ + 8000 + Math.random() * 900) % TRACK_LENGTH;
+            car.laneX = LANES[Math.floor(Math.random() * LANES.length)];
+          }
+          break;
+        }
+      }
+      if (hit || b.life <= 0 || b.z > 9200) {
+        bullets.splice(i, 1);
+      }
+    }
+
+    for (let i = explosions.length - 1; i >= 0; i--) {
+      explosions[i].life -= dt;
+      if (explosions[i].life <= 0) explosions.splice(i, 1);
+    }
+
+    const dz = speed * dt;
+    playerZ = (playerZ + dz) % TRACK_LENGTH;
+    totalProgressZ += dz;
+    score += Math.floor(dz * 0.08 * (isTurbo ? 1.5 : 1));
+
+    const progress = Math.min(1, totalProgressZ / GOAL_DISTANCE);
+    currentTod = computeTod(progress);
+
+    // レース中に1回だけ「山ちゃん」を出現（進捗40%付近）
+    if (!yamachanSpawned && totalProgressZ >= GOAL_DISTANCE * 0.40) {
+      yamachanSpawned = true;
+      enemies.push(createYamachan((playerZ + 7200) % TRACK_LENGTH));
+      playSFX('rareSpawn');
+      spawnPopText('✨ レア出現！山ちゃん！ ✨', '#fde047');
+    }
+
+    if (totalProgressZ >= GOAL_DISTANCE) {
+      finishGame();
+      return;
+    }
+
+    if (engineOsc && engineGain && audioCtx) {
+      engineOsc.frequency.setTargetAtTime(68 + speedRatio * 175 + (isTurbo ? 55 : 0), audioCtx.currentTime, 0.05);
+      engineGain.gain.setTargetAtTime(bgmEnabled ? 0.04 + speedRatio * 0.04 : 0, audioCtx.currentTime, 0.05);
+    }
+
+    for (let i = 0; i < enemies.length; i++) {
+      const car = enemies[i];
+      let prevRel = car.z - playerZ;
+      while (prevRel < 0) prevRel += TRACK_LENGTH;
+
+      car.z = (car.z + car.speed * dt) % TRACK_LENGTH;
+
+      let newRel = car.z - playerZ;
+      while (newRel < 0) newRel += TRACK_LENGTH;
+
+      // 自車の描画位置（スマホ: H - 95、PC: H - 36）に合わせた視覚的な衝突Z範囲
+      const hitZMin = W < 640 ? 180 : 90;
+      const hitZMax = W < 640 ? 560 : 380;
+      const dx = car.laneX - playerX;
+      const absDx = Math.abs(dx);
+
+      if (newRel >= hitZMin && newRel <= hitZMax && absDx < 0.32) {
+        if (collisionCooldown <= 0) {
+          collisionCooldown = 0.6;
+          score = Math.max(0, score - 100);
+          speed = Math.max(700, speed * 0.5);
+          shakeTime = 0.25;
+          playSFX('hit');
+          spawnPopText('-100! 衝突!', '#ef4444');
+          // 軽微なバウンド／押し返しで多重ヒットを防止
+          const pushDir = dx === 0 ? (Math.random() < 0.5 ? -1 : 1) : -Math.sign(dx);
+          playerX = Math.max(-1.35, Math.min(1.35, playerX + pushDir * 0.16));
+        }
+        if (car.isRare) {
+          enemies.splice(i, 1);
+          i--;
+          continue;
+        }
+        car.z = (playerZ + 8200 + Math.random() * 600) % TRACK_LENGTH;
+      } else if (prevRel > 0 && prevRel < 420 && newRel > TRACK_LENGTH - 500) {
+        if (car.isRare) {
+          enemies.splice(i, 1);
+          i--;
+          continue;
+        }
+        overtakes++;
+        const nearMiss = absDx < 0.58;
+        const pts = nearMiss ? 300 : 200;
+        score += pts;
+        turbo = Math.min(100, turbo + (nearMiss ? 15 : 10));
+        playSFX('pass');
+        spawnPopText(nearMiss ? `キュン! +${pts}` : `NICE! +${pts}`, nearMiss ? '#fde047' : '#67e8f9');
+        car.z = (playerZ + 7600 + Math.random() * 1100) % TRACK_LENGTH;
+      }
+    }
+
+    if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
+
+    document.getElementById('hudTime').textContent = elapsedTime.toFixed(1);
+    document.getElementById('hudScore').textContent = score.toLocaleString();
+    document.getElementById('hudPass').textContent = overtakes;
+    document.getElementById('hudKo').textContent = koCount;
+    const remainM = Math.max(0, Math.ceil((GOAL_DISTANCE - totalProgressZ) * 0.01));
+    document.getElementById('hudRemain').textContent = remainM + 'm';
+    document.getElementById('hudProgBar').style.width = (progress * 100).toFixed(1) + '%';
+
+    const todBadge = document.getElementById('hudTodBadge');
+    if (progress < 0.25) {
+      todBadge.textContent = '🌅 朝';
+      todBadge.className = 'px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-black bg-pink-100 text-pink-700 border border-pink-300 shadow-sm whitespace-nowrap';
+    } else if (progress < 0.50) {
+      todBadge.textContent = '☀️ 昼';
+      todBadge.className = 'px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-black bg-sky-100 text-sky-700 border border-sky-300 shadow-sm whitespace-nowrap';
+    } else if (progress < 0.75) {
+      todBadge.textContent = '🌇 夕暮れ';
+      todBadge.className = 'px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-black bg-amber-100 text-orange-700 border border-orange-300 shadow-sm whitespace-nowrap';
+    } else {
+      todBadge.textContent = '🌙 夜';
+      todBadge.className = 'px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-black bg-indigo-900 text-yellow-200 border border-indigo-400 shadow-sm whitespace-nowrap';
+    }
+
+    const kmh = Math.floor((speed / maxSpeed) * 280);
+    document.getElementById('hudSpeed').textContent = kmh;
+    document.getElementById('hudGear').textContent = Math.min(5, Math.max(1, Math.floor(kmh / 55) + 1));
+    document.getElementById('hudTurboPct').textContent = Math.floor(turbo) + '%';
+    document.getElementById('hudTurboBar').style.width = Math.floor(turbo) + '%';
+  }
+
+  function render(nowSec, dt) {
+    ctx.save();
+    if (shakeTime > 0) {
+      ctx.translate((Math.random() - 0.5) * 12, (Math.random() - 0.5) * 12);
+    }
+
+    drawBackground();
+    drawRoad();
+    drawGoalArch();
+    drawEnemyCars();
+    drawBulletsAndExplosions();
+
+    if (state === 'playing') {
+      const steer = keys.left ? -1 : (keys.right ? 1 : 0);
+      drawPlayerCar(steer, nowSec);
+    }
+    if (state === 'result') {
+      updateAndDrawConfetti(dt || 0.016);
+    }
+    ctx.restore();
+  }
+
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    update(dt);
+    render(now / 1000, dt);
+    requestAnimationFrame(loop);
+  }
+
+  const titleOverlay = document.getElementById('titleOverlay');
+  const hudOverlay = document.getElementById('hudOverlay');
+  const resultOverlay = document.getElementById('resultOverlay');
+
+  function updateTitleBest() {
+    const el = document.getElementById('titleBestBanner');
+    if (el) el.textContent = bestScore.toLocaleString();
+  }
+  updateTitleBest();
+
+  function startGame() {
+    initAudio();
+    const cfg = DIFF_CONFIG[difficulty] || DIFF_CONFIG.normal;
+    playerZ = 0;
+    totalProgressZ = 0;
+    playerX = 0;
+    speed = 0;
+    score = 0;
+    overtakes = 0;
+    koCount = 0;
+    turbo = 60;
+    isTurbo = false;
+    wasTurbo = false;
+    elapsedTime = 0.0;
+    railCooldown = 0;
+    collisionCooldown = 0;
+    shotCooldown = 0;
+    yamachanSpawned = false;
+    bullets = [];
+    explosions = [];
+    confetti = [];
+    currentTod = computeTod(0);
+    maxSpeed = cfg.maxSpeed;
+
+    const diffBadge = document.getElementById('hudDiffBadge');
+    diffBadge.textContent = cfg.label;
+    diffBadge.className = `px-2 py-0.5 rounded-full text-[10px] font-black shadow-sm whitespace-nowrap ${cfg.badgeClass}`;
+
+    initEnemies();
+    state = 'playing';
+    titleOverlay.classList.add('hidden');
+    resultOverlay.classList.add('hidden');
+    hudOverlay.classList.remove('hidden');
+    showCenterBanner('GO! 舞ちゃん!');
+  }
+
+  function finishGame() {
+    state = 'result';
+    playSFX('goal');
+    spawnConfetti();
+    if (engineGain && audioCtx) engineGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.1);
+    if (score > bestScore) {
+      bestScore = score;
+      localStorage.setItem('mai_highway_best', String(bestScore));
+    }
+    const cfg = DIFF_CONFIG[difficulty] || DIFF_CONFIG.normal;
+    document.getElementById('resDiff').textContent = cfg.label;
+    document.getElementById('resTime').textContent = elapsedTime.toFixed(1) + 's';
+    document.getElementById('resScore').textContent = score.toLocaleString();
+    document.getElementById('resOvertake').textContent = overtakes + '台';
+    document.getElementById('resKo').textContent = koCount + '台';
+    document.getElementById('resBest').textContent = bestScore.toLocaleString();
+    updateTitleBest();
+    hudOverlay.classList.add('hidden');
+    resultOverlay.classList.remove('hidden');
+  }
+
+  function goToTitle() {
+    state = 'title';
+    updateTitleBest();
+    if (engineGain && audioCtx) engineGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.1);
+    hudOverlay.classList.add('hidden');
+    resultOverlay.classList.add('hidden');
+    titleOverlay.classList.remove('hidden');
+  }
+
+  document.getElementById('startBtn').addEventListener('click', startGame);
+  document.getElementById('retryBtn').addEventListener('click', startGame);
+  document.getElementById('toTitleBtn').addEventListener('click', goToTitle);
+  document.getElementById('resTitleBtn').addEventListener('click', goToTitle);
+
+  const manualOverlay = document.getElementById('manualOverlay');
+  document.getElementById('manualBtn').addEventListener('click', () => manualOverlay.classList.remove('hidden'));
+  document.getElementById('manualCloseX').addEventListener('click', () => manualOverlay.classList.add('hidden'));
+  document.getElementById('manualCloseBtn').addEventListener('click', () => manualOverlay.classList.add('hidden'));
+  manualOverlay.addEventListener('click', (e) => {
+    if (e.target === manualOverlay) manualOverlay.classList.add('hidden');
+  });
+
+  document.getElementById('bgmBtn').addEventListener('click', () => {
+    bgmEnabled = !bgmEnabled;
+    document.getElementById('bgmText').textContent = bgmEnabled ? 'ON' : 'OFF';
+    if (masterGain && audioCtx) {
+      masterGain.gain.setTargetAtTime(bgmEnabled ? 0.52 : 0, audioCtx.currentTime, 0.05);
+    }
+  });
+
+  document.querySelectorAll('.diff-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      difficulty = btn.dataset.diff;
+      document.querySelectorAll('.diff-btn').forEach(b => {
+        b.className = 'diff-btn flex-1 py-1.5 rounded-xl text-xs font-black border-2 border-pink-300 bg-white text-pink-600 transition cursor-pointer';
+      });
+      btn.className = 'diff-btn flex-1 py-1.5 rounded-xl text-xs font-black border-2 border-pink-500 bg-pink-500 text-white transition cursor-pointer';
+    });
+  });
+
+  const keyMap = {
+    ArrowLeft: 'left', KeyA: 'left',
+    ArrowRight: 'right', KeyD: 'right',
+    ArrowUp: 'up', KeyW: 'up',
+    ArrowDown: 'down', KeyS: 'down',
+    Space: 'turbo', ShiftLeft: 'turbo', ShiftRight: 'turbo',
+    KeyZ: 'shot', KeyF: 'shot', Enter: 'shot'
+  };
+  window.addEventListener('keydown', e => {
+    if (keyMap[e.code]) { keys[keyMap[e.code]] = true; e.preventDefault(); }
+  });
+  window.addEventListener('keyup', e => {
+    if (keyMap[e.code]) keys[keyMap[e.code]] = false;
+  });
+
+  const bindTouch = (id, keyName) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const on = (e) => { e.preventDefault(); keys[keyName] = true; el.classList.add('active'); };
+    const off = (e) => { e.preventDefault(); keys[keyName] = false; el.classList.remove('active'); };
+    el.addEventListener('touchstart', on, { passive: false });
+    el.addEventListener('touchend', off, { passive: false });
+    el.addEventListener('touchcancel', off, { passive: false });
+    el.addEventListener('mousedown', on);
+    el.addEventListener('mouseup', off);
+    el.addEventListener('mouseleave', off);
+  };
+  bindTouch('btnLeft', 'left');
+  bindTouch('btnRight', 'right');
+  bindTouch('btnGas', 'up');
+  bindTouch('btnTurbo', 'turbo');
+  bindTouch('btnShot', 'shot');
+
+  initEnemies();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
